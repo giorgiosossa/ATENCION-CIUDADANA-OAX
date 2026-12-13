@@ -91,7 +91,9 @@ services:
       DATABASE_SAVE_MESSAGE_UPDATE: "false"
       DATABASE_SAVE_DATA_CONTACTS: "true"
       DATABASE_SAVE_DATA_CHATS: "true"
-      DATABASE_SAVE_DATA_HISTORIC: "false"
+      # El historial que WhatsApp manda al enlazar el teléfono se guarda para
+      # poder importar las solicitudes que ya estaban en el grupo.
+      DATABASE_SAVE_DATA_HISTORIC: "true"
       CACHE_REDIS_ENABLED: "true"
       CACHE_REDIS_URI: redis://redis:6379/6
       CACHE_REDIS_PREFIX_KEY: evolution

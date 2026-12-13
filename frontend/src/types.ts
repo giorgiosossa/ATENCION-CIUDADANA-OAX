@@ -341,3 +341,75 @@ export interface SystemStatus {
         registro?: string[];
     } | null;
 }
+
+// --- Atención ciudadana ---
+
+export interface SolicitudCount { name: string; value: string; total: number }
+
+export interface Solicitud {
+    id: number;
+    chatId: number;
+    chatName: string;
+    sentAt: string;
+    senderName: string;
+    atencion: string;
+    semaforo: string | null;
+    nombre: string | null;
+    cargo: string | null;
+    municipio: string | null;
+    telefonos: string[];
+    telefonoTexto: string | null;
+    tema: string | null;
+    entregadoPor: string | null;
+    estatus: string | null;
+    respuesta: string | null;
+    faltantes: string[];
+    text: string;
+    /** Respuestas en el grupo a esta solicitud, de la más antigua a la más reciente. */
+    actualizaciones: { sentAt: string; senderName: string; text: string }[];
+    persona: string;
+    cargoTipo: string | null;
+    temaTipo: string;
+}
+
+export interface SolicitudPerson {
+    persona: string;
+    nombre: string;
+    telefonos: string[];
+    municipio: string | null;
+    total: number;
+    seguimientos: number;
+    ultima: string;
+}
+
+export interface SolicitudStats {
+    totals: {
+        solicitudes: number; nuevas: number; seguimientos: number; sinEstatus: number; urgentes: number; incompletas: number;
+        conRespuesta: number; personas: number; recurrentes: number; municipios: number; mensajes: number;
+    };
+    byMonth: { month: string; total: number; nuevas: number; seguimientos: number; urgentes: number }[];
+    byWeekday: SolicitudCount[];
+    byAtencion: SolicitudCount[];
+    bySemaforo: SolicitudCount[];
+    byEstatus: SolicitudCount[];
+    byTema: SolicitudCount[];
+    byMunicipio: SolicitudCount[];
+    byCargo: SolicitudCount[];
+    byEntregado: SolicitudCount[];
+    byCapturista: SolicitudCount[];
+    byFaltante: SolicitudCount[];
+    people: SolicitudPerson[];
+    words: { word: string; total: number }[];
+}
+
+export interface SolicitudOptions {
+    atenciones: string[];
+    semaforos: string[];
+    estatus: string[];
+    cargos: string[];
+    temas: string[];
+    capturistas: string[];
+    oldest: string | null;
+}
+
+export interface QuantifiedGroup { id: number; name: string; quantify: boolean; messages: number; solicitudes: number; lastAt: string | null }

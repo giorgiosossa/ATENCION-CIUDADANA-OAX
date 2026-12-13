@@ -30,7 +30,7 @@ export function addConnection(userId: number, res: Response) {
     });
 }
 
-export type Topic = "reports" | "incidents" | "tasks" | "requests" | "notifications" | "whatsapp" | "catalogs" | "areas";
+export type Topic = "reports" | "incidents" | "tasks" | "requests" | "notifications" | "whatsapp" | "catalogs" | "areas" | "solicitudes";
 
 function send(userId: number, topic: Topic, data: unknown) {
     const payload = `event: ${topic}\ndata: ${JSON.stringify(data ?? {})}\n\n`;

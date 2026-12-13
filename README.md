@@ -1,6 +1,117 @@
-# Bitácora de incidencias
+# Atención ciudadana por WhatsApp
 
-Reemplaza la bitácora en Excel de incidencias reportadas por WhatsApp. Un número de WhatsApp dedicado escucha los grupos, cada reporte llega a una bandeja donde el administrador lo aprueba o lo rechaza, y al aprobarlo se crea la incidencia con folio consecutivo y las tareas para supervisión.
+Cuantifica las solicitudes de atención ciudadana que un equipo registra en un grupo de WhatsApp. La app lee cada mensaje del grupo, reconoce los que tienen la forma de una solicitud (tipo de atención, semáforo, nombre, cargo, municipio, teléfono, tema, estatus…) y arma un tablero con filtros, cifras, la tabla de solicitudes y su evolución por mes. Los mensajes que no son solicitudes (reportes de puerta, avisos, saludos) no se cuentan.
+
+Funciona con tu propio número: se enlaza escaneando un QR, como WhatsApp Web, mediante [Evolution API](https://github.com/EvolutionAPI/evolution-api) corriendo en Docker. Los datos se quedan en tu computadora o servidor (SQLite en `backend/data/`); no se suben a ningún lado.
+
+## Puesta en marcha rápida (tu computadora)
+
+Necesitas [Node.js 24](https://nodejs.org) y [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bash
+git clone https://github.com/giorgiosossa/ATENCION-CIUDADANA-OAX.git
+cd ATENCION-CIUDADANA-OAX
+npm run install:all
+cp .env.example .env
+```
+
+En `.env`:
+
+- Cambia `EVOLUTION_API_KEY` y `POSTGRES_PASSWORD` por valores largos inventados (`openssl rand -hex 24`).
+- Pon `SERVER_IP=127.0.0.1`.
+- Descomenta el bloque "Sólo para desarrollo sin Docker" (`EVOLUTION_API_URL`, `WEBHOOK_BASE_URL` y `DATA_DIR`).
+
+Luego:
+
+```bash
+docker compose up -d evolution postgres redis    # WhatsApp (Evolution API) y sus bases
+npm --prefix frontend run build                  # compila la interfaz
+npm --prefix backend run create:admin -- admin "Tu nombre"   # crea el primer administrador
+npm --prefix backend run dev                     # la app en http://localhost:3000
+```
+
+`create:admin` sin contraseña al final genera una y la guarda en `backend/data/primer-admin.txt`. Entra con usuario `admin` y esa contraseña, cámbiala en **Mi cuenta** y borra el archivo.
+
+## Primeros pasos en la app
+
+1. **Enlazar WhatsApp.** En **WhatsApp**, pulsa **Conectar** y escanea el QR desde tu teléfono (WhatsApp, Dispositivos vinculados).
+2. **Elegir el grupo.** En **Tablero, Grupo**: trae tus grupos, elige el que quieres cuantificar (uno a la vez) y pulsa **Importar historial** para traer los mensajes anteriores. WhatsApp manda el historial poco a poco al enlazar: si ves pocos, espera unos minutos e importa otra vez; no se duplica nada.
+3. **Listo.** Desde ese momento cada mensaje del grupo entra en tiempo real y el tablero se actualiza solo.
+
+Para que los mensajes entren en vivo, deben estar encendidos la computadora, Docker y la app. Lo que llegue mientras algo esté apagado se trae solo al volver a encender la app o al reconectarse WhatsApp.
+
+## Qué cuenta como solicitud
+
+El lector (`backend/src/solicitudes/parse.ts`) reconoce la forma, no un formato exacto: acepta viñetas, negritas, emojis, "Contacto" por "Teléfono", "Entrega" por "Entregado por", varios datos en un mismo renglón, el estatus en una línea suelta ("Nueva solicitud") y la respuesta como último párrafo sin etiqueta.
+
+Un mensaje cuenta si:
+
+- **Empieza con "Atención en …"** ("Atención en puerta 🚪", "Atención telefónica ☎️", "Atención en gira"…) y trae algo debajo, aunque no use etiquetas; o
+- **Trae el tipo de atención con etiqueta** ("Atención: correo") y al menos dos datos con etiqueta; o
+- **Empieza con otro encabezado** ("Recepción en oficina", "Petición recibida por WhatsApp", "Recibido por correo"…) y trae **Nombre, Municipio y Tema** con etiqueta.
+
+No cuentan: los reportes de puerta ("Atención en puerta principal, sin novedades", "Reporte de puerta 🚪 todo tranquilo"), los mensajes que empiezan con "En puerta se encuentra…" y los que no tienen encabezado.
+
+Ejemplo de mensaje:
+
+```
+*Atención Telefónica* ☎️
+Semáforo: normal 🟢
+
+• Nombre: Lucía Ramírez Ortega
+• Teléfono: 951 555 0101
+• Cargo: Ciudadana
+• Municipio: Cuilapam de Guerrero
+• Tema: Solicita información de un programa social
+
+Estatus: Nueva solicitud
+Atención: Se le dio el número de la dependencia
+```
+
+Datos obligatorios: atención, semáforo, nombre, cargo, municipio, teléfono, tema y estatus. Lo que no venga se muestra como "(no se registró)" y se puede filtrar.
+
+## Actualizaciones de una solicitud
+
+Si alguien del grupo **responde** (citándolo) al mensaje de una solicitud, o a otra actualización de ella, esa respuesta se agrega a la solicitud como **actualización** y nunca cuenta como solicitud nueva. En la tabla se ve "↻ 2 actualizaciones" y, al abrir la solicitud, la lista con fecha, quién respondió y el texto. Sólo se detecta cuando se usa **Responder** en WhatsApp.
+
+Si alguien **edita** su mensaje en WhatsApp, la solicitud se corrige; si deja de tener la forma, sale del tablero.
+
+## Tablero
+
+Filtros (periodo, búsqueda, atención, semáforo, estatus, tema, cargo, quién registró, teléfono), cifras (solicitudes, nuevas, seguimientos, urgentes, personas, municipios, con respuesta, datos incompletos), la tabla de solicitudes con su detalle, solicitudes por mes y desgloses por tipo de atención, semáforo, estatus, tema, municipio, cargo, día de la semana, quién registra, quién entrega y datos que faltan. Tocar un renglón de un desglose filtra todo; los filtros viven en la URL y lo filtrado se descarga en CSV para Excel.
+
+## Demostración sin WhatsApp
+
+```bash
+npm run install:all
+npm run demo:seed     # crea data-demo/ con un grupo y solicitudes inventadas
+npm run demo          # http://localhost:3000, usuario admin, contraseña demo1234
+```
+
+Todos los nombres y teléfonos de la demo y de las pruebas son inventados. `DEMO_MODE` no debe usarse con datos reales.
+
+## Instalación en un servidor
+
+`docker compose up -d --build` levanta la app, Evolution API, Postgres, Redis y Caddy (HTTPS en la red local). El paso a paso, los respaldos y el certificado para instalarla como app en el teléfono están más abajo, en el anexo ([Instalación en el servidor](#instalación-en-el-servidor-ubuntu)). El primer administrador se crea con:
+
+```bash
+docker compose exec app node dist/scripts/createAdmin.js admin "Nombre de la persona"
+```
+
+## Desarrollo
+
+```bash
+npm test                     # pruebas del backend (lector, webhook, filtros, actualizaciones)
+npm run dev:front            # interfaz con recarga en vivo en http://localhost:5173
+```
+
+El código de atención ciudadana vive en `backend/src/solicitudes/` (lector, guardado, cifras y recuperación del historial), `backend/src/routes/solicitudes.ts` y `frontend/src/pages/Solicitudes.tsx`.
+
+---
+
+# Anexo: plantilla original (bitácora de incidencias)
+
+Esta app se construyó sobre una bitácora de incidencias por WhatsApp. Su interfaz se retiró, pero el backend conserva ese módulo (bandeja, incidencias, áreas, tareas, IA). Lo que sigue documenta esa base y la instalación en servidor.
 
 ## Cómo funciona
 

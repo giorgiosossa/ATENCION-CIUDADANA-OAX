@@ -22,6 +22,7 @@ import { openDb } from "../db/database.ts";
 import { SAMPLES, type DemoReport } from "../demo/samples.ts";
 import { seedSecondArea } from "../demo/secondArea.ts";
 import { simulateReport } from "../demo/simulate.ts";
+import { seedSolicitudes } from "../demo/solicitudes.ts";
 import { createIncident, createTask, logEvent, recomputeStatus } from "../incidents.ts";
 import { plain } from "../text.ts";
 import { addDays, localDate, nowIso } from "../time.ts";
@@ -161,6 +162,9 @@ await simulateReport(SAMPLES.uniko, minutesAgo(6));
 // Una segunda área, para que se vea que cada una tiene sus propios catálogos, folios y bandeja.
 await seedSecondArea(admin);
 
+// Atención ciudadana: el grupo "Atención Ciudadana" con los mensajes del video y meses anteriores generados.
+const atencion = await seedSolicitudes();
+
 // Los avisos generados al sembrar no son de nadie: la demo empieza limpia, salvo uno de ejemplo.
 db.run("DELETE FROM notifications");
 const pendingTasks = db.get<{ total: number }>("SELECT COUNT(*) AS total FROM tasks WHERE assignee_id = ? AND status = 'pendiente'", laura)!.total;
@@ -174,4 +178,5 @@ console.log(`\nDemo lista en ${config.dataDir}`);
 console.log(`  ${totals.incidents} incidencias, ${totals.tasks} tareas, ${totals.pending} reportes en la bandeja, ${totals.photos} fotos`);
 console.log(`  Usuarios (contraseña "${PASSWORD}"): admin (súper admin, todas las áreas), laura y sol (Lavandería),`);
 console.log("  admin.tin (admin de Tintorería) y marisol (supervisión en Tintorería)");
+console.log(`  Atención ciudadana: ${atencion.solicitudes} solicitudes de ${atencion.messages} mensajes del grupo "Atención Ciudadana"`);
 db.close();

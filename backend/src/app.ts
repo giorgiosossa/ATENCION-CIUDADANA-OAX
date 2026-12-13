@@ -14,6 +14,7 @@ import { incidentsRouter, mediaRouter } from "./routes/incidents.ts";
 import { notificationsRouter } from "./routes/notifications.ts";
 import { reportsRouter } from "./routes/reports.ts";
 import { requestsRouter } from "./routes/requests.ts";
+import { solicitudesRouter } from "./routes/solicitudes.ts";
 import { statsRouter } from "./routes/stats.ts";
 import { subjectsRouter } from "./routes/subjects.ts";
 import { systemRouter } from "./routes/system.ts";
@@ -62,6 +63,7 @@ export function createApp() {
     api.use("/system", systemRouter);
     api.use("/media", mediaRouter);
     api.use("/notifications", notificationsRouter);
+    api.use("/solicitudes", solicitudesRouter);
     // Todo lo demás corre dentro de un área: aquí se aplica el scope.
     api.use("/catalogs", withScope, catalogsRouter);
     api.use("/reports", withScope, reportsRouter);

@@ -1,5 +1,5 @@
 import {
-    ArrowUp, Bell, Check, ChartColumn, ChevronLeft, ChevronRight, ChevronsUpDown, CircleUserRound, File, FileText, Flag, Inbox, Layers, ListChecks, MessageCircle, Mic,
+    ArrowUp, Bell, Landmark, Check, ChartColumn, ChevronLeft, ChevronRight, ChevronsUpDown, CircleUserRound, File, FileText, Flag, Inbox, Layers, ListChecks, MessageCircle, Mic,
     PencilLine, Play, Plus, RotateCw, Scale, Settings, Sparkles, SquarePen, Trash2, X,
     type LucideIcon,
 } from "lucide-react";
@@ -15,7 +15,7 @@ import type { Named, Priority } from "../types.ts";
 const ICONS: Record<string, LucideIcon> = {
     bandeja: Inbox, incidencias: FileText, tareas: ListChecks, indicadores: ChartColumn, config: Settings, cuenta: CircleUserRound,
     campana: Bell, mas: Plus, cerrar: X, atras: ChevronLeft, adelante: ChevronRight, play: Play, archivo: File, whatsapp: MessageCircle, chispa: Sparkles,
-    apelaciones: Scale, areas: Layers, selector: ChevronsUpDown, regenerar: RotateCw, corregir: PencilLine, apelar: Flag, enviar: ArrowUp, listo: Check, nuevo: SquarePen, borrar: Trash2, microfono: Mic,
+    apelaciones: Scale, areas: Layers, selector: ChevronsUpDown, regenerar: RotateCw, corregir: PencilLine, apelar: Flag, enviar: ArrowUp, listo: Check, nuevo: SquarePen, borrar: Trash2, microfono: Mic, atencion: Landmark,
 };
 
 export function Icon({ name }: { name: string }) {

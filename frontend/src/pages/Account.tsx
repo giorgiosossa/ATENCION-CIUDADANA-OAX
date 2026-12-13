@@ -1,15 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { api } from "../api.ts";
 import { logout as endSession } from "../App.tsx";
-import { Field, Icon, toast, toastError } from "../components/ui.tsx";
+import { Field, toast, toastError } from "../components/ui.tsx";
 import { useUser } from "../hooks.ts";
 import { disablePush, enablePush, pushState, type PushState } from "../push.ts";
 
 const PUSH_HELP: Record<Exclude<PushState, "on" | "off">, string> = {
-    insecure: "Las notificaciones en el teléfono sólo funcionan si la bitácora se abre con https://. Pide a sistemas la dirección segura. Mientras tanto, los avisos aparecen en la campana dentro de la app.",
-    unsupported: "Este navegador no permite notificaciones. En iPhone, primero agrega la bitácora a la pantalla de inicio (Compartir, Agregar a inicio) y ábrela desde ahí.",
+    insecure: "Las notificaciones en el teléfono sólo funcionan si la app se abre con https://. Pide a sistemas la dirección segura. Mientras tanto, los avisos aparecen en la campana dentro de la app.",
+    unsupported: "Este navegador no permite notificaciones. En iPhone, primero agrega la app a la pantalla de inicio (Compartir, Agregar a inicio) y ábrela desde ahí.",
     denied: "Las notificaciones están bloqueadas para esta página. Actívalas en los ajustes del navegador y vuelve a intentarlo.",
 };
 
@@ -58,25 +57,17 @@ export function Account() {
             <div className="titulo">
                 <div>
                     <h1>{user.name}</h1>
-                    <p className="suave">{user.title || (user.role === "admin" ? "Administrador" : "Supervisión")}, usuario {user.username}{user.isSuperAdmin ? ", súper administrador" : ""}</p>
+                    <p className="suave">{user.title ? `${user.title}, ` : ""}usuario {user.username}{user.isSuperAdmin ? ", súper administrador" : ""}</p>
                 </div>
                 <button className="boton" type="button" onClick={logout}>Cerrar sesión</button>
             </div>
 
             <div className="pila" style={{ maxWidth: "36rem" }}>
-                {user.role === "admin" && (
-                    <ul className="lista panel plano solo-movil enlaces">
-                        <li><Link to="/indicadores"><Icon name="indicadores" /><span className="crece">Indicadores</span><Icon name="adelante" /></Link></li>
-                        <li><Link to="/apelaciones"><Icon name="apelaciones" /><span className="crece">Apelaciones</span><Icon name="adelante" /></Link></li>
-                        <li><Link to="/config"><Icon name="config" /><span className="crece">Configuración</span><Icon name="adelante" /></Link></li>
-                    </ul>
-                )}
-
                 <section className="panel pila">
                     <h2>Notificaciones en este dispositivo</h2>
                     {push === null ? null : push === "on" || push === "off" ? (
                         <>
-                            <p>{push === "on" ? "Activadas. Te avisaremos de tareas nuevas y atrasadas aunque la bitácora esté cerrada." : "Recibe un aviso en este teléfono o computadora cuando te asignen una tarea o tengas tareas atrasadas."}</p>
+                            <p>{push === "on" ? "Activadas. Te avisaremos aunque la app esté cerrada, por ejemplo si WhatsApp se desconecta." : "Recibe un aviso en este teléfono o computadora cuando algo necesite atención, como la desconexión de WhatsApp."}</p>
                             <div><button className={`boton ${push === "on" ? "" : "principal"}`} type="button" disabled={busy} onClick={togglePush}>{push === "on" ? "Desactivar notificaciones" : "Activar notificaciones"}</button></div>
                         </>
                     ) : <p>{PUSH_HELP[push]}</p>}

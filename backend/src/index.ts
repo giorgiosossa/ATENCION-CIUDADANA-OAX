@@ -7,6 +7,7 @@ import { openDb } from "./db/database.ts";
 import { startOverdueJob } from "./notifications.ts";
 import { purgeRejectedReports } from "./routes/reports.ts";
 import { webhookUrl } from "./settings.ts";
+import { catchUpHistory } from "./solicitudes/catchUp.ts";
 import { evolutionConfigured } from "./whatsapp/evolution.ts";
 
 const db = openDb(path.join(config.dataDir, "bitacora.db"));
@@ -29,6 +30,8 @@ const server = createApp().listen(config.port, config.host, () => {
     console.log(`Bitácora de incidencias en http://${config.host}:${config.port}`);
     console.log(`Datos en ${config.dataDir}`);
     console.log(`Webhook para Evolution: ${webhookUrl().replace(/token=.*/, "token=…")}`);
+    // Lo que llegó al grupo mientras el servidor estaba apagado.
+    void catchUpHistory("arranque del servidor");
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

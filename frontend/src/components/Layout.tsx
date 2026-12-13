@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../api.ts";
 import { fmtWhen } from "../format.ts";
-import { useAction, useArea, useCatalogs, useLiveUpdates, useUser } from "../hooks.ts";
+import { useAction, useLiveUpdates, useUser } from "../hooks.ts";
 import type { Notice } from "../types.ts";
-import { AreaOptions } from "./AreaGate.tsx";
-import { Empty, Icon, Modal, dismiss } from "./ui.tsx";
+import { Empty, Icon } from "./ui.tsx";
 
 function Bell() {
     const [open, setOpen] = useState(false);
@@ -32,7 +32,7 @@ function Bell() {
             </button>
             {open && (
                 <div className="avisos">
-                    {!data?.items.length && <Empty title="Sin avisos">Aquí verás tareas nuevas y atrasadas.</Empty>}
+                    {!data?.items.length && <Empty title="Sin avisos">Aquí verás avisos como la desconexión de WhatsApp.</Empty>}
                     {data?.items.map((notice) => (
                         <Link key={notice.id} to={notice.link || "/"} className={notice.read ? "" : "nuevo"}>
                             <strong>{notice.title}</strong>
@@ -46,68 +46,34 @@ function Bell() {
     );
 }
 
-/** Muestra en qué área estás y, si tienes varias, permite cambiar. */
-function AreaSwitcher() {
-    const { current, isAll, areas, canViewAll, select } = useArea();
-    const [open, setOpen] = useState(false);
-    const label = isAll ? "Todas las áreas" : current?.name ?? "";
-    if (areas.length < 2) return <span className="area-actual"><span className="insignia">{current?.code}</span><span className="nombre">{label}</span></span>;
-    return (
-        <>
-            <button className="area-actual" type="button" aria-label={`Área: ${label}. Cambiar`} onClick={() => setOpen(true)}>
-                {isAll ? <span className="insignia todas"><Icon name="areas" /></span> : <span className="insignia">{current?.code}</span>}
-                <span className="nombre">{label}</span>
-                <Icon name="selector" />
-            </button>
-            {open && (
-                <Modal title="Cambiar de área" onClose={() => setOpen(false)}>
-                    <AreaOptions
-                        areas={areas}
-                        canViewAll={canViewAll}
-                        current={isAll ? "all" : current?.id}
-                        onPick={(area) => dismiss(() => { setOpen(false); select(area); })}
-                    />
-                </Modal>
-            )}
-        </>
-    );
-}
-
 export function Layout() {
     const user = useUser();
-    const admin = user.role === "admin";
     useLiveUpdates();
-
-    const { data: reports } = useQuery({ queryKey: ["reports", "count"], queryFn: () => api.get<{ pending: number }>("/reports/count"), enabled: admin, refetchInterval: 120_000 });
-    const { data: requests } = useQuery({ queryKey: ["requests", "count"], queryFn: () => api.get<{ pending: number }>("/requests/count"), enabled: admin, refetchInterval: 120_000 });
-    const { data: tasks } = useQuery({ queryKey: ["tasks", "summary"], queryFn: () => api.get<{ pending: number; overdue: number }>("/tasks/summary"), refetchInterval: 120_000 });
-    const { data: catalogs } = useCatalogs();
-
-    const badge = (n?: number) => (n ? <span className="globo">{n > 99 ? "99+" : n}</span> : null);
-    // En el teléfono la bandeja suma lo que espera decisión: reportes y apelaciones.
-    const inbox = (reports?.pending ?? 0) + (requests?.pending ?? 0);
+    const { data: info } = useQuery({ queryKey: ["solicitudes", "info"], queryFn: () => api.get<{ demo: boolean }>("/solicitudes/info"), staleTime: Infinity });
+    // Barra lateral comprimida (sólo en pantallas anchas); se recuerda en este navegador.
+    const [compact, setCompact] = useState(() => localStorage.getItem("barra-compacta") === "1");
+    const toggleCompact = () => {
+        setCompact(!compact);
+        localStorage.setItem("barra-compacta", compact ? "0" : "1");
+    };
 
     return (
-        <div className="app">
+        <div className={`app${compact ? " compacta" : ""}`}>
             <header className="encabezado">
-                <AreaSwitcher />
-                {catalogs?.demo && <span className="demo oculto-chico">Demostración</span>}
+                <button className="boton-menu oculto-movil" type="button" onClick={toggleCompact} aria-label={compact ? "Abrir menú lateral" : "Comprimir menú lateral"} aria-expanded={!compact} title={compact ? "Abrir menú" : "Comprimir menú"}>
+                    <Menu aria-hidden="true" />
+                </button>
+                <span className="area-actual"><span className="insignia todas"><Icon name="atencion" /></span><span className="nombre">Atención ciudadana</span></span>
+                {info?.demo && <span className="demo oculto-chico">Demostración</span>}
                 <span className="crece" />
                 <span className="quien oculto-movil">{user.name}{user.title ? `, ${user.title}` : ""}</span>
                 <Bell />
             </header>
             <nav className="nav" aria-label="Secciones">
-                {admin && <NavLink to="/bandeja" className="oculto-movil"><Icon name="bandeja" /><span>Bandeja</span>{badge(reports?.pending)}</NavLink>}
-                {admin && <NavLink to="/bandeja" className={({ isActive }) => `solo-movil${isActive || location.pathname === "/apelaciones" ? " active" : ""}`}><Icon name="bandeja" /><span>Bandeja</span>{badge(inbox)}</NavLink>}
-                {admin && <NavLink to="/apelaciones" className="oculto-movil"><Icon name="apelaciones" /><span>Apelaciones</span>{badge(requests?.pending)}</NavLink>}
-                <NavLink to="/incidencias"><Icon name="incidencias" /><span>Incidencias</span></NavLink>
-                <NavLink to="/tareas"><Icon name="tareas" /><span>{admin ? "Tareas" : "Mis tareas"}</span>{badge(admin ? tasks?.overdue : tasks?.pending)}</NavLink>
-                {catalogs?.ai && <NavLink to="/asistente"><Icon name="chispa" /><span>Asistente</span></NavLink>}
-                {/* En el teléfono, el admin la encuentra en "Más"; el supervisor tiene lugar en la barra. */}
-                <NavLink to="/indicadores" className={admin ? "oculto-movil" : ""}><Icon name="indicadores" /><span>Indicadores</span></NavLink>
-                {admin && <NavLink to="/config" className="oculto-movil"><Icon name="config" /><span>Configuración</span></NavLink>}
-                <NavLink to="/cuenta" className="pie"><Icon name="cuenta" /><span>Mi cuenta</span></NavLink>
-                <NavLink to="/cuenta" className="solo-movil"><Icon name="cuenta" /><span>{admin ? "Más" : "Cuenta"}</span></NavLink>
+                <NavLink to="/atencion" title="Tablero"><Icon name="indicadores" /><span>Tablero</span></NavLink>
+                {user.isSuperAdmin && <NavLink to="/whatsapp" title="WhatsApp"><Icon name="whatsapp" /><span>WhatsApp</span></NavLink>}
+                <NavLink to="/cuenta" className="pie" title="Mi cuenta"><Icon name="cuenta" /><span>Mi cuenta</span></NavLink>
+                <NavLink to="/cuenta" className="solo-movil"><Icon name="cuenta" /><span>Cuenta</span></NavLink>
             </nav>
             <main className="contenido"><Outlet /></main>
         </div>

@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { createContext, useContext, useEffect } from "react";
 import { api } from "./api.ts";
 import { toastError } from "./components/ui.tsx";
-import type { AppSettings, AreaRef, Catalogs, User } from "./types.ts";
+import type { User } from "./types.ts";
 
 export const UserContext = createContext<User | null>(null);
 
@@ -12,29 +12,7 @@ export function useUser(): User {
     return user;
 }
 
-export interface AreaState {
-    /** Área en la que se trabaja; nulo en "Todas las áreas". */
-    current: AreaRef | null;
-    isAll: boolean;
-    areas: AreaRef[];
-    canViewAll: boolean;
-    select: (area: number | "all") => void;
-}
-
-export const AreaContext = createContext<AreaState | null>(null);
-
-export function useArea(): AreaState {
-    const area = useContext(AreaContext);
-    if (!area) throw new Error("useArea fuera de un área");
-    return area;
-}
-
-export const useCatalogs = () => useQuery({ queryKey: ["catalogs"], queryFn: () => api.get<Catalogs>("/catalogs"), staleTime: 60_000 });
-
-export const useSettings = (enabled = true) =>
-    useQuery({ queryKey: ["catalogs", "settings"], queryFn: () => api.get<AppSettings>("/catalogs/settings"), staleTime: 60_000, enabled });
-
-const TOPICS = ["reports", "incidents", "tasks", "requests", "notifications", "catalogs", "whatsapp", "areas"] as const;
+const TOPICS = ["notifications", "whatsapp", "areas", "solicitudes"] as const;
 
 /**
  * Canal en vivo con el servidor: cuando algo cambia (llegó un mensaje al grupo,

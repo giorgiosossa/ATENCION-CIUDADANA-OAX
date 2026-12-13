@@ -421,4 +421,61 @@ export const MIGRATIONS: (string | ((raw: DatabaseSync) => void))[] = [
     `,
     // 6. Los nombres que se reconocen en lo ya capturado como texto libre.
     backfillSubjects,
+    // 7. Atención ciudadana: los mensajes de los grupos que se cuantifican y las
+    //    solicitudes que se leen de ellos. Se guarda el mensaje completo para
+    //    poder volver a leerlo si cambia la forma de reconocerlas.
+    `
+    ALTER TABLE chats ADD COLUMN quantify INTEGER NOT NULL DEFAULT 0;
+
+    CREATE TABLE group_messages (
+        id INTEGER PRIMARY KEY,
+        wa_id TEXT NOT NULL UNIQUE,
+        chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        sender_jid TEXT NOT NULL DEFAULT '',
+        sender_name TEXT NOT NULL DEFAULT '',
+        sender_phone TEXT,
+        text TEXT NOT NULL,
+        sent_at TEXT NOT NULL,
+        edited_at TEXT,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX group_messages_chat ON group_messages(chat_id, sent_at);
+
+    CREATE TABLE solicitudes (
+        id INTEGER PRIMARY KEY,
+        message_id INTEGER NOT NULL UNIQUE REFERENCES group_messages(id) ON DELETE CASCADE,
+        chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        sent_at TEXT NOT NULL,
+        sender_name TEXT NOT NULL DEFAULT '',
+        atencion TEXT NOT NULL,
+        semaforo TEXT,
+        nombre TEXT,
+        nombre_key TEXT,
+        cargo TEXT,
+        cargo_key TEXT,
+        municipio TEXT,
+        municipio_key TEXT,
+        -- ",9511234567,9531112222," para buscar un número completo o parte de él.
+        telefonos TEXT NOT NULL DEFAULT '',
+        telefono_texto TEXT,
+        tema TEXT,
+        tema_key TEXT,
+        entregado_por TEXT,
+        estatus TEXT,
+        respuesta TEXT,
+        -- Datos obligatorios que no vinieron, separados por coma.
+        faltantes TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX solicitudes_chat ON solicitudes(chat_id, sent_at);
+    CREATE INDEX solicitudes_sent ON solicitudes(sent_at);
+    `,
+    // 8. Respuestas en el grupo: a qué mensaje responde cada uno y, si responde a
+    //    una solicitud (o a una actualización de ella), de qué solicitud es
+    //    actualización. `update_of` apunta al mensaje de la solicitud original.
+    `
+    ALTER TABLE group_messages ADD COLUMN quoted_wa_id TEXT;
+    ALTER TABLE group_messages ADD COLUMN update_of INTEGER REFERENCES group_messages(id) ON DELETE SET NULL;
+    CREATE INDEX group_messages_quoted ON group_messages(quoted_wa_id);
+    CREATE INDEX group_messages_update ON group_messages(update_of);
+    `,
 ];

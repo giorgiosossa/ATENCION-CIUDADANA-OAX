@@ -14,6 +14,8 @@ import { idParam } from "./helpers.ts";
 import { connect, evolutionConfigured, fetchGroups, getState, logout } from "../whatsapp/evolution.ts";
 import { announceReport, applyEdit, ingestMessage } from "../whatsapp/ingest.ts";
 import { parseEvolutionEvent } from "../whatsapp/parse.ts";
+import { catchUpHistory } from "../solicitudes/catchUp.ts";
+import { applyGroupEdit, recordGroupMessage } from "../solicitudes/store.ts";
 
 export const whatsappRouter = Router();
 whatsappRouter.use(requireSuperAdmin);
@@ -187,17 +189,23 @@ export async function handleEvolutionEvent(body: Record<string, unknown>): Promi
     const event = parseEvolutionEvent(body);
     switch (event.type) {
         case "message": {
+            // Atención ciudadana: el grupo que se cuantifica no tiene que estar en la bandeja.
+            const solicitud = recordGroupMessage(event.message);
+            if (solicitud === "registrada" || solicitud === "actualización") emitToAll("solicitudes");
             const result = await ingestMessage(event.message);
             announceReport(result);
             return result.status === "stored" ? `guardado en reporte ${result.reportId}` : result.reason;
         }
         case "edit":
+            if (applyGroupEdit(event.waId, event.text)) emitToAll("solicitudes");
             return applyEdit(event.waId, event.text) ? "mensaje editado" : "edición de un mensaje desconocido";
         case "qr":
             emitToSuperAdmins("whatsapp", { qr: event.base64 });
             return "qr";
         case "connection":
             emitToSuperAdmins("whatsapp", { state: event.state });
+            // Al volver a conectarse, lo que llegó al grupo mientras estuvo desconectado.
+            if (event.state === "open") void catchUpHistory("WhatsApp se reconectó");
             // Si el teléfono se desenlaza, los grupos dejan de registrarse sin
             // que nada falle a la vista. Es el aviso más importante del sistema.
             if (event.state === "close") {
@@ -205,7 +213,7 @@ export async function handleEvolutionEvent(body: Record<string, unknown>): Promi
                     kind: "whatsapp-down",
                     title: "WhatsApp se desconectó",
                     body: "Los mensajes de los grupos no se están registrando. Vuelve a enlazar el teléfono.",
-                    link: "/config/whatsapp",
+                    link: "/whatsapp",
                     dedupeKey: `whatsapp-down:${Math.floor(Date.now() / 3_600_000)}`,
                 });
             }

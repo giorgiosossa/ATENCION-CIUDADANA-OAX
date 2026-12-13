@@ -91,7 +91,7 @@ async function createInstance(): Promise<void> {
         rejectCall: false,
         alwaysOnline: false,
         readMessages: false,
-        syncFullHistory: false,
+        syncFullHistory: true,
         webhook: webhookSettings(),
     });
 }
@@ -124,7 +124,7 @@ export async function configureInstance(): Promise<void> {
         alwaysOnline: false,
         readMessages: false,
         readStatus: false,
-        syncFullHistory: false,
+        syncFullHistory: true,
     }).catch((error) => console.warn("[whatsapp] no se pudieron fijar los ajustes de la instancia:", (error as Error).message));
 }
 
@@ -156,6 +156,26 @@ export async function logout(): Promise<void> {
 export async function fetchGroups(): Promise<EvolutionGroup[]> {
     const data = await request<EvolutionGroup[]>("GET", `/group/fetchAllGroups/${instance()}?getParticipants=false`, undefined, 60_000);
     return Array.isArray(data) ? data.filter((group) => group?.id && group.id.endsWith("@g.us")) : [];
+}
+
+/** Un mensaje como lo guarda Evolution: la misma forma que trae `data` en el webhook. */
+export type StoredMessage = Record<string, unknown>;
+
+/**
+ * Mensajes guardados de un grupo, por páginas. Son los que llegaron desde que
+ * el teléfono se enlazó, más el historial que WhatsApp manda al enlazarlo.
+ */
+export async function fetchGroupMessages(jid: string, page: number, pageSize = 100): Promise<{ records: StoredMessage[]; pages: number }> {
+    const data = await request<unknown>(
+        "POST",
+        `/chat/findMessages/${instance()}`,
+        { where: { key: { remoteJid: jid } }, page, offset: pageSize },
+        60_000,
+    );
+    // Evolution 2.x responde { messages: { records, pages } }; versiones anteriores, una lista.
+    if (Array.isArray(data)) return { records: data as StoredMessage[], pages: 1 };
+    const messages = (data as { messages?: { records?: StoredMessage[]; pages?: number } }).messages;
+    return { records: messages?.records ?? [], pages: Number(messages?.pages ?? 1) || 1 };
 }
 
 /** Descarga un archivo cuando el webhook llegó sin él (pasa con videos grandes). */

@@ -2,21 +2,13 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { ApiError, api, setApiArea } from "./api.ts";
-import { AreaGate } from "./components/AreaGate.tsx";
 import { Layout } from "./components/Layout.tsx";
 import { Loading, Toasts } from "./components/ui.tsx";
 import { UserContext } from "./hooks.ts";
 import { Account } from "./pages/Account.tsx";
-import { Appeals } from "./pages/Appeals.tsx";
-import { Assistant } from "./pages/Assistant.tsx";
-import { Config } from "./pages/Config.tsx";
-import { Inbox } from "./pages/Inbox.tsx";
-import { IncidentDetailPage } from "./pages/IncidentDetail.tsx";
-import { Incidents } from "./pages/Incidents.tsx";
 import { Login } from "./pages/Login.tsx";
-import { NewIncident } from "./pages/NewIncident.tsx";
-import { StatsPage } from "./pages/Stats.tsx";
-import { Tasks } from "./pages/Tasks.tsx";
+import { Solicitudes } from "./pages/Solicitudes.tsx";
+import { WhatsApp } from "./pages/WhatsApp.tsx";
 import { disablePush, pushState } from "./push.ts";
 import type { User } from "./types.ts";
 
@@ -57,7 +49,7 @@ export function App() {
         return (
             <div className="entrar">
                 <form onSubmit={(event) => { event.preventDefault(); me.refetch(); }}>
-                    <h1>Bitácora</h1>
+                    <h1>Atención ciudadana</h1>
                     <p>No hay conexión con el servidor. Revisa que estés conectado a la red de la planta.</p>
                     <button className="boton principal">Reintentar</button>
                 </form>
@@ -68,27 +60,16 @@ export function App() {
     const user = me.data;
     if (!user) return <><Login onLogin={(logged) => { dropUserData(client); client.setQueryData(["me"], logged); }} /><Toasts /></>;
 
-    const admin = user.role === "admin";
-    const home = admin ? "/bandeja" : "/tareas";
     return (
         <UserContext.Provider value={user}>
-            <AreaGate user={user} onLogout={() => void logout(client)}>
-                <Routes>
-                    <Route element={<Layout />}>
-                        {admin && <Route path="/bandeja" element={<Inbox />} />}
-                        {admin && <Route path="/apelaciones" element={<Appeals />} />}
-                        <Route path="/incidencias" element={<Incidents />} />
-                        {admin && <Route path="/incidencias/nueva" element={<NewIncident />} />}
-                        <Route path="/incidencias/:id" element={<IncidentDetailPage />} />
-                        <Route path="/tareas" element={<Tasks />} />
-                        <Route path="/asistente" element={<Assistant />} />
-                        <Route path="/indicadores" element={<StatsPage />} />
-                        {admin && <Route path="/config/:tab?" element={<Config />} />}
-                        <Route path="/cuenta" element={<Account />} />
-                        <Route path="*" element={<Navigate to={home} replace />} />
-                    </Route>
-                </Routes>
-            </AreaGate>
+            <Routes>
+                <Route element={<Layout />}>
+                    <Route path="/atencion" element={<Solicitudes />} />
+                    {user.isSuperAdmin && <Route path="/whatsapp" element={<WhatsApp />} />}
+                    <Route path="/cuenta" element={<Account />} />
+                    <Route path="*" element={<Navigate to="/atencion" replace />} />
+                </Route>
+            </Routes>
             <Toasts />
         </UserContext.Provider>
     );

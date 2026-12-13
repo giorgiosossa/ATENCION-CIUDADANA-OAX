@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
         data = { title: event.data ? event.data.text() : "" };
     }
     event.waitUntil(
-        self.registration.showNotification(data.title || "Bitácora de incidencias", {
+        self.registration.showNotification(data.title || "Atención ciudadana", {
             body: data.body || "",
             icon: "/icon-192.png",
             badge: "/badge.png",
