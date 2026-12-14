@@ -16,6 +16,8 @@ let running: Promise<void> | null = null;
 let lastDone = 0;
 /** WhatsApp puede avisar "conectado" varias veces seguidas: con una vuelta cada tanto basta. */
 const MIN_GAP_MS = 5 * 60_000;
+/** Esperas antes de cada vuelta: a los 20 s, a los ~2 min y a los ~6 min de conectarse. */
+const PASSES_MS = config.demo ? [] : [20_000, 90_000, 240_000];
 
 export function catchUpHistory(reason: string): Promise<void> {
     if (config.demo || !evolutionConfigured()) return Promise.resolve();
@@ -34,12 +36,20 @@ export function catchUpHistory(reason: string): Promise<void> {
                 console.warn(`[historial] WhatsApp no está conectado (${state}); no se pudo traer lo pendiente (${reason}).`);
                 return;
             }
+            // Al reconectarse, WhatsApp entrega lo pendiente poco a poco y Evolution
+            // tarda en guardarlo: una sola vuelta inmediata no encuentra nada.
+            // Se revisa varias veces mientras termina de llegar.
             const chats = db.all<{ id: number; name: string }>("SELECT id, name FROM chats WHERE quantify = 1 AND jid IS NOT NULL");
-            for (const chat of chats) {
-                const result = await importHistory(chat.id);
-                if (result.added) emitToAll("solicitudes");
-                console.log(`[historial] ${chat.name}: ${result.added} mensajes pendientes traídos (${reason}).`);
+            const total = new Map<string, number>();
+            for (const wait of PASSES_MS) {
+                await sleep(wait);
+                for (const chat of chats) {
+                    const result = await importHistory(chat.id);
+                    if (result.added) emitToAll("solicitudes");
+                    total.set(chat.name, (total.get(chat.name) ?? 0) + result.added);
+                }
             }
+            for (const [name, added] of total) console.log(`[historial] ${name}: ${added} mensajes pendientes traídos (${reason}).`);
             lastDone = Date.now();
         } catch (error) {
             console.warn(`[historial] no se pudo traer lo pendiente (${reason}):`, (error as Error).message);

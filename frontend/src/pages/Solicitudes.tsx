@@ -375,6 +375,13 @@ export function Solicitudes() {
     const simulate = useAction(() => api.post<{ registered: boolean; sender: string }>("/solicitudes/demo/simulate"), [["solicitudes"]], (result) =>
         toast(result.registered ? `Llegó una solicitud de ${result.sender}` : `Llegó un mensaje de ${result.sender} sin estructura: no se cuenta`));
 
+    /** Trae a mano lo que haya llegado al grupo y no se haya registrado. */
+    const refresh = useAction(async () => {
+        let added = 0;
+        for (const group of quantified) added += (await api.post<{ added: number }>(`/solicitudes/groups/${group.id}/import`)).added;
+        return added;
+    }, [["solicitudes"]], (added) => toast(added ? `Se trajeron ${plural(added, "mensaje nuevo", "mensajes nuevos")} del grupo` : "Todo está al día: no había mensajes nuevos"));
+
     if (!groups) return <Loading />;
 
     const header = (
@@ -388,6 +395,11 @@ export function Solicitudes() {
             </div>
             <div className="fila">
                 {catalogs?.demo && user.isSuperAdmin && quantified.length > 0 && <button className="boton chico" type="button" disabled={simulate.isPending} onClick={() => simulate.mutate(undefined)}><Send aria-hidden="true" /> Simular mensaje</button>}
+                {!catalogs?.demo && user.isSuperAdmin && quantified.length > 0 && (
+                    <button className="boton chico" type="button" disabled={refresh.isPending} onClick={() => refresh.mutate(undefined)} title="Traer del grupo los mensajes que falten">
+                        <RefreshCw aria-hidden="true" className={refresh.isPending ? "girando" : undefined} /> {refresh.isPending ? "Actualizando…" : "Actualizar"}
+                    </button>
+                )}
                 {quantified.length > 0 && <a className="boton chico" href={`/api/solicitudes/export.csv${query(params)}`} download><Download aria-hidden="true" /> Excel (CSV)</a>}
                 <button className="boton chico" type="button" onClick={() => setSettings(true)}><Settings2 aria-hidden="true" /> Grupo</button>
             </div>

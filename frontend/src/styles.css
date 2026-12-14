@@ -818,6 +818,7 @@ input[role="switch"]:disabled { opacity: 0.4; cursor: default; }
 }
 
 @keyframes latido { 50% { opacity: 0.3; } }
+.girando { animation: girar 900ms linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
 @keyframes barrido { to { transform: translateX(100%); } }
 @keyframes punto { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
