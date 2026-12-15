@@ -55,7 +55,14 @@ export function durableEngine(storage: DurableObjectStorage): Engine {
             };
         },
     };
-    sql.exec("CREATE TABLE IF NOT EXISTS app_schema_version (version INTEGER NOT NULL)");
+    // Al arrancar no se escribe nada si no hace falta: si se agotó el límite diario
+    // de escrituras, la app al menos abre y deja consultar.
+    try {
+        sql.exec("SELECT version FROM app_schema_version LIMIT 1").toArray();
+    } catch (error) {
+        if (!/no such table/i.test((error as Error).message)) throw error;
+        sql.exec("CREATE TABLE app_schema_version (version INTEGER NOT NULL)");
+    }
     return {
         raw,
         transaction: (fn) => storage.transactionSync(fn),

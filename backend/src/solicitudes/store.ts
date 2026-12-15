@@ -41,7 +41,8 @@ export function refreshSolicitud(messageId: number): RefreshResult {
     );
     if (!message) return "sin estructura";
     const root = solicitudRespondida(message.quoted_wa_id);
-    db.run("UPDATE group_messages SET update_of = ? WHERE id = ?", root, message.id);
+    // Sólo se escribe lo que cambia: en Cloudflare cada fila escrita cuenta contra un límite diario.
+    db.run("UPDATE group_messages SET update_of = ? WHERE id = ? AND update_of IS NOT ?", root, message.id, root);
     if (root) {
         db.run("DELETE FROM solicitudes WHERE message_id = ?", messageId);
         return "actualización";
@@ -60,7 +61,8 @@ export function refreshSolicitud(messageId: number): RefreshResult {
             semaforo = excluded.semaforo, nombre = excluded.nombre, nombre_key = excluded.nombre_key, cargo = excluded.cargo,
             cargo_key = excluded.cargo_key, municipio = excluded.municipio, municipio_key = excluded.municipio_key,
             telefonos = excluded.telefonos, telefono_texto = excluded.telefono_texto, tema = excluded.tema, tema_key = excluded.tema_key,
-            entregado_por = excluded.entregado_por, estatus = excluded.estatus, respuesta = excluded.respuesta, faltantes = excluded.faltantes`,
+            entregado_por = excluded.entregado_por, estatus = excluded.estatus, respuesta = excluded.respuesta, faltantes = excluded.faltantes
+         WHERE solicitudes.chat_id IS NOT excluded.chat_id OR solicitudes.sent_at IS NOT excluded.sent_at OR solicitudes.sender_name IS NOT excluded.sender_name OR solicitudes.atencion IS NOT excluded.atencion OR solicitudes.semaforo IS NOT excluded.semaforo OR solicitudes.nombre IS NOT excluded.nombre OR solicitudes.nombre_key IS NOT excluded.nombre_key OR solicitudes.cargo IS NOT excluded.cargo OR solicitudes.cargo_key IS NOT excluded.cargo_key OR solicitudes.municipio IS NOT excluded.municipio OR solicitudes.municipio_key IS NOT excluded.municipio_key OR solicitudes.telefonos IS NOT excluded.telefonos OR solicitudes.telefono_texto IS NOT excluded.telefono_texto OR solicitudes.tema IS NOT excluded.tema OR solicitudes.tema_key IS NOT excluded.tema_key OR solicitudes.entregado_por IS NOT excluded.entregado_por OR solicitudes.estatus IS NOT excluded.estatus OR solicitudes.respuesta IS NOT excluded.respuesta OR solicitudes.faltantes IS NOT excluded.faltantes`,
         message.id,
         message.chat_id,
         message.sent_at,
@@ -126,6 +128,8 @@ export function recordGroupMessage(
 export function applyGroupEdit(waId: string, text: string): boolean {
     const message = db.get<{ id: number }>("SELECT id FROM group_messages WHERE wa_id = ?", waId);
     if (!message) return false;
+    // Al releer el historial vuelven a llegar ediciones ya aplicadas: ésas no cambian nada.
+    if (db.get("SELECT 1 FROM group_messages WHERE id = ? AND text = ?", message.id, text)) return false;
     db.tx(() => {
         db.run("UPDATE group_messages SET text = ?, edited_at = ? WHERE id = ?", text, nowIso(), message.id);
         refreshSolicitud(message.id);
@@ -171,14 +175,15 @@ export async function importHistory(chatId: number, maxPages = 100, incremental 
             if (event.type === "edit") edits.push(event);
             if (event.type !== "message") continue;
             const result = recordGroupMessage(event.message);
-            if (result !== "repetido") fresh++;
+            if (result === "registrada" || result === "actualización" || result === "sin estructura") fresh++;
             if (result === "registrada" || result === "actualización" || result === "sin estructura") added++;
             if (result === "registrada") solicitudes++;
         }
         if (page >= pages || records.length === 0 || (incremental && fresh === 0)) break;
     }
-    for (const edit of edits) applyGroupEdit(edit.waId, edit.text);
+    let edited = 0;
+    for (const edit of edits) if (applyGroupEdit(edit.waId, edit.text)) edited++;
     // El historial no llega en orden: una respuesta pudo guardarse antes que su original.
-    if (added || edits.length) solicitudes = reparseChat(chatId).solicitudes;
+    if (added || edited) solicitudes = reparseChat(chatId).solicitudes;
     return { read, added, solicitudes };
 }

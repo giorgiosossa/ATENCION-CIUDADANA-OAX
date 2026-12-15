@@ -231,6 +231,12 @@ test("una respuesta citando una solicitud es una actualización, no una solicitu
     db.run("UPDATE group_messages SET update_of = NULL");
     reparseChat(chatId);
     assert.equal((await call("GET", "/solicitudes?q=licencia")).body.items[0].actualizaciones.length, 3);
+
+    // Releer sin cambios no escribe nada: en Cloudflare cada fila escrita cuenta contra un límite diario.
+    const changes = () => db.get<{ n: number }>("SELECT total_changes() AS n")!.n;
+    const start = changes();
+    reparseChat(chatId);
+    assert.equal(changes() - start, 0, "releer el grupo sin cambios no debe escribir filas");
 });
 
 test("el lector separa datos escritos en un mismo renglón", () => {
