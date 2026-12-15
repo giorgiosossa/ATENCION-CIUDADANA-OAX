@@ -64,7 +64,7 @@ const webhookSettings = () => ({
     enabled: true,
     url: webhookUrl(),
     byEvents: false,
-    base64: true,
+    base64: config.webhookMedia,
     events: WEBHOOK_EVENTS,
 });
 
@@ -114,7 +114,7 @@ export async function configureInstance(): Promise<void> {
             enabled: true,
             url: settings.url,
             webhookByEvents: false,
-            webhookBase64: true,
+            webhookBase64: config.webhookMedia,
             events: settings.events,
         });
     }

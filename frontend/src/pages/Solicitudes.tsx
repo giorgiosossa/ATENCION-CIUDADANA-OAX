@@ -378,7 +378,7 @@ export function Solicitudes() {
     /** Trae a mano lo que haya llegado al grupo y no se haya registrado. */
     const refresh = useAction(async () => {
         let added = 0;
-        for (const group of quantified) added += (await api.post<{ added: number }>(`/solicitudes/groups/${group.id}/import`)).added;
+        for (const group of quantified) added += (await api.post<{ added: number }>(`/solicitudes/groups/${group.id}/import?reciente=1`)).added;
         return added;
     }, [["solicitudes"]], (added) => toast(added ? `Se trajeron ${plural(added, "mensaje nuevo", "mensajes nuevos")} del grupo` : "Todo está al día: no había mensajes nuevos"));
 

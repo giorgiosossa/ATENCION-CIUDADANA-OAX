@@ -8,3 +8,7 @@ bitacora-ca.crt
 # Configuración del dominio que genera deploy/dominio.sh
 caddy.d/*
 !caddy.d/.gitkeep
+.dev.vars*
+.wrangler/
+!.dev.vars.example
+.env.cloudflare

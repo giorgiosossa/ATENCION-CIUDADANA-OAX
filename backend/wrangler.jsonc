@@ -1,0 +1,26 @@
+// Despliegue en Cloudflare Workers (plan gratuito). Ver "Desplegar en Cloudflare" en el README.
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "atencion-ciudadana",
+    "main": "src/cloudflare/worker.ts",
+    "compatibility_date": "2026-12-01",
+    "compatibility_flags": ["nodejs_compat"],
+    // El frontend compilado; /api/* va al Worker y lo demás es la app de una sola página.
+    "assets": {
+        "directory": "../frontend/dist",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+    },
+    "durable_objects": {
+        "bindings": [{ "name": "APP", "class_name": "App" }]
+    },
+    // El plan gratuito sólo permite Durable Objects con SQLite.
+    "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App"] }],
+    "vars": {
+        "APP_TZ": "America/Mexico_City",
+        "SECURE_COOKIES": "true",
+        "WEBHOOK_MEDIA": "false",
+        "DATA_DIR": "/tmp/data"
+    },
+    "observability": { "enabled": true }
+}

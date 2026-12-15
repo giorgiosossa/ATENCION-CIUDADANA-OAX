@@ -1,6 +1,6 @@
 import { db } from "../db/database.ts";
 import { plain, tokens } from "../text.ts";
-import { addDays, localDate, localToIso } from "../time.ts";
+import { addDays, addMonths, localDate, localParts, localToIso } from "../time.ts";
 
 /**
  * Indicadores de atención ciudadana. Un grupo genera a lo sumo unos miles de
@@ -321,20 +321,17 @@ function monthKeys(from: string | undefined, to: string | undefined, rows: Solic
     const last = (to ?? localDate()).slice(0, 7);
     const oldest = rows.at(-1) ? localDate(new Date(rows.at(-1)!.sentAt)).slice(0, 7) : last;
     let first = from ? from.slice(0, 7) : oldest;
-    const [ly, lm] = last.split("-").map(Number);
-    const floor = localDate(new Date(ly!, lm! - 36, 1)).slice(0, 7);
+    const floor = addMonths(last, -36);
     if (first < floor) first = floor;
     const keys: string[] = [];
-    const [fy, fm] = first.split("-").map(Number);
     for (let index = 0; ; index++) {
-        const key = localDate(new Date(fy!, fm! - 1 + index, 1)).slice(0, 7);
+        const key = addMonths(first, index);
         if (key > last) break;
         keys.push(key);
     }
     // Con pocos meses de datos, la gráfica muestra al menos seis para dar contexto.
     while (keys.length < 6) {
-        const [y, m] = keys[0]!.split("-").map(Number);
-        keys.unshift(localDate(new Date(y!, m! - 2, 1)).slice(0, 7));
+        keys.unshift(addMonths(keys[0]!, -1));
     }
     return keys;
 }
@@ -351,7 +348,7 @@ export function solicitudStats(filters: Filters) {
         ...([filters.chatId, filters.from && localToIso(filters.from), filters.to && rangeEnd(filters.to)].filter(Boolean) as (string | number)[]),
     )!.total;
 
-    const byWeekday = weekdays.map((name, index) => ({ name, value: String(index), total: rows.filter((row) => new Date(row.sentAt).getDay() === index).length }));
+    const byWeekday = weekdays.map((name, index) => ({ name, value: String(index), total: rows.filter((row) => localParts(new Date(row.sentAt)).weekday === index).length }));
     // Lunes primero, como se lee una semana de trabajo.
     byWeekday.push(byWeekday.shift()!);
 

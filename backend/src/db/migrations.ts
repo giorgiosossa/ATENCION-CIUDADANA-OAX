@@ -1,11 +1,11 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { RawDb } from "./database.ts";
 import { backfillSubjects } from "../subjects.ts";
 
 /**
  * Migraciones, en orden. Cada entrada se aplica una sola vez (PRAGMA user_version).
  * Nunca se edita una ya publicada: se agrega otra al final.
  */
-export const MIGRATIONS: (string | ((raw: DatabaseSync) => void))[] = [
+export const MIGRATIONS: (string | ((raw: RawDb) => void))[] = [
     `
     CREATE TABLE users (
         id INTEGER PRIMARY KEY,

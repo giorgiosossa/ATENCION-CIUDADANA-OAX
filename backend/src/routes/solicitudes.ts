@@ -8,7 +8,7 @@ import { simulateSolicitud } from "../demo/solicitudes.ts";
 import { importHistory, reparseChat } from "../solicitudes/store.ts";
 import { filterOptions, listSolicitudes, solicitudStats, type Filters } from "../solicitudes/stats.ts";
 import { emitToAll } from "../sse.ts";
-import { isDate } from "../time.ts";
+import { isDate, TIME_ZONE } from "../time.ts";
 import { idParam, queryNumber, queryString } from "./helpers.ts";
 
 /**
@@ -66,7 +66,7 @@ solicitudesRouter.get("/export.csv", (req, res) => {
     const header = ["Fecha", "Atención", "Semáforo", "Nombre", "Cargo", "Municipio", "Teléfono", "Tema", "Entregado por", "Estatus", "Atención brindada", "Actualizaciones", "Registró", "Grupo", "Tema (clasificación)"];
     const lines = rows.map((row) =>
         [
-            new Date(row.sentAt).toLocaleString("es-MX"),
+            new Date(row.sentAt).toLocaleString("es-MX", { timeZone: TIME_ZONE }),
             row.atencion,
             row.semaforo ?? NR,
             row.nombre ?? NR,
@@ -77,7 +77,7 @@ solicitudesRouter.get("/export.csv", (req, res) => {
             row.entregadoPor ?? "",
             row.estatus ?? NR,
             row.respuesta ?? "",
-            row.actualizaciones.map((update) => `${new Date(update.sentAt).toLocaleString("es-MX")} (${update.senderName}): ${update.text}`).join("\n"),
+            row.actualizaciones.map((update) => `${new Date(update.sentAt).toLocaleString("es-MX", { timeZone: TIME_ZONE })} (${update.senderName}): ${update.text}`).join("\n"),
             row.senderName,
             row.chatName,
             row.temaTipo,
@@ -127,7 +127,8 @@ solicitudesRouter.post("/groups/:id/import", requireSuperAdmin, async (req, res)
     if (!chat) throw notFound("Grupo");
     if (!chat.quantify) throw new HttpError(400, "Activa primero la cuantificación de este grupo");
     try {
-        const result = await importHistory(id);
+        // "Actualizar" sólo busca lo reciente; "Importar historial" recorre todo.
+        const result = await importHistory(id, 100, req.query.reciente === "1");
         emitToAll("solicitudes");
         res.json(result);
     } catch (error) {

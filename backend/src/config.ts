@@ -25,6 +25,8 @@ export const config = {
     webhookBaseUrl: env("WEBHOOK_BASE_URL", "http://localhost:3000").replace(/\/+$/, ""),
     /** Secreto que viaja en la URL del webhook. Vacío: se genera uno y se guarda en la base. */
     webhookToken: env("WEBHOOK_TOKEN"),
+    /** Fotos y videos dentro del webhook. Sólo los usa la bitácora de incidencias; en Cloudflare van apagados. */
+    webhookMedia: env("WEBHOOK_MEDIA", "true") === "true",
     /**
      * Modo demostración: WhatsApp se simula (no hace falta Evolution ni un
      * teléfono) y aparece un botón para "recibir" reportes de ejemplo.

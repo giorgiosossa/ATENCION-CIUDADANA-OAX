@@ -149,7 +149,12 @@ export function reparseChat(chatId: number): { messages: number; solicitudes: nu
  * mandó al enlazar el teléfono y lo que llegó desde entonces. Se puede repetir:
  * lo que ya estaba se salta.
  */
-export async function importHistory(chatId: number, maxPages = 100): Promise<{ read: number; added: number; solicitudes: number }> {
+/**
+ * Trae del historial de Evolution lo que falte. `incremental`: Evolution entrega
+ * primero lo más reciente, así que basta con llegar a una página donde ya se
+ * tenía todo (en Cloudflare cada página es una petición y hay un tope por vez).
+ */
+export async function importHistory(chatId: number, maxPages = 100, incremental = false): Promise<{ read: number; added: number; solicitudes: number }> {
     const chat = db.get<{ jid: string | null }>("SELECT jid FROM chats WHERE id = ?", chatId);
     if (!chat?.jid) throw new Error("El grupo no está enlazado con WhatsApp");
     let read = 0;
@@ -159,16 +164,18 @@ export async function importHistory(chatId: number, maxPages = 100): Promise<{ r
     const edits: { waId: string; text: string }[] = [];
     for (let page = 1; page <= maxPages; page++) {
         const { records, pages } = await fetchGroupMessages(chat.jid, page);
+        let fresh = 0;
         for (const record of records) {
             read++;
             const event = parseEvolutionEvent({ event: "messages.upsert", data: record });
             if (event.type === "edit") edits.push(event);
             if (event.type !== "message") continue;
             const result = recordGroupMessage(event.message);
+            if (result !== "repetido") fresh++;
             if (result === "registrada" || result === "actualización" || result === "sin estructura") added++;
             if (result === "registrada") solicitudes++;
         }
-        if (page >= pages || records.length === 0) break;
+        if (page >= pages || records.length === 0 || (incremental && fresh === 0)) break;
     }
     for (const edit of edits) applyGroupEdit(edit.waId, edit.text);
     // El historial no llega en orden: una respuesta pudo guardarse antes que su original.

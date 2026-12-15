@@ -51,7 +51,7 @@ assistantRouter.delete("/conversations/:id", (req, res) => {
  * antes de enviarlo. El audio no se guarda; sólo pasa por el proveedor.
  */
 assistantRouter.post("/transcribe", dictationAllowed, express.raw({ type: "audio/*", limit: "25mb" }), async (req, res) => {
-    const data = req.body as unknown;
+    const data = req.body as Buffer;
     if (!Buffer.isBuffer(data) || data.length === 0) throw new HttpError(400, "No llegó ningún audio");
     const abort = new AbortController();
     res.on("close", () => { if (!res.writableFinished) abort.abort(); });

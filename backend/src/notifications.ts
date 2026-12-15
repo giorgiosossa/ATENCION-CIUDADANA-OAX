@@ -5,7 +5,7 @@ import { db } from "./db/database.ts";
 import { areaLink } from "./scope.ts";
 import { getSetting, setSetting } from "./settings.ts";
 import { emitToUser } from "./sse.ts";
-import { localDate, nowIso } from "./time.ts";
+import { localDate, localParts, nowIso } from "./time.ts";
 
 export interface NotificationInput {
     kind: string;
@@ -117,7 +117,7 @@ export function notifySuperAdmins(input: NotificationInput) {
  */
 export function notifyOverdueTasks(now: Date = new Date()): number {
     // No se molesta a nadie de madrugada: el aviso sale a partir de las 8.
-    if (now.getHours() < 8) return 0;
+    if (localParts(now).hour < 8) return 0;
     const today = localDate(now);
     const rows = db.all<{ area_id: number; assignee_id: number; name: string; total: number }>(
         `SELECT t.area_id, t.assignee_id, u.name, COUNT(*) AS total

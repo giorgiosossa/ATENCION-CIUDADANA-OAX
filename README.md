@@ -90,6 +90,39 @@ npm run demo          # http://localhost:3000, usuario admin, contraseña demo12
 
 Todos los nombres y teléfonos de la demo y de las pruebas son inventados. `DEMO_MODE` no debe usarse con datos reales.
 
+## Publicar en Cloudflare (plan gratuito)
+
+La app se puede publicar en Cloudflare Workers sin pagar y sin servidor propio. Evolution API **no** va en Cloudflare: necesitas un servidor de Evolution aparte (con HTTPS) y aquí sólo se ponen su dirección y su clave.
+
+Cómo queda:
+
+- El frontend lo sirve Cloudflare como archivos estáticos.
+- `/api/*` lo atiende un Worker que pasa todo a un único **Durable Object** con SQLite: ahí vive la base (usuarios, mensajes y solicitudes). Es la misma app de Express que corre en una computadora (`backend/src/cloudflare/worker.ts`).
+- Evolution avisa de cada mensaje al webhook `https://<tu-app>.workers.dev/api/webhook/evolution?token=…`, que la app configura sola al abrir la página de WhatsApp.
+- Cada 30 minutos, y a los 20 s, ~2 min y ~6 min de reconectarse WhatsApp, la app revisa el grupo por si algún aviso se perdió. El botón **Actualizar** del tablero hace lo mismo a mano.
+- En Cloudflare el webhook no pide fotos ni videos: sólo cuenta el texto.
+
+Pasos (desde la carpeta del proyecto):
+
+1. Crea una cuenta gratuita en [Cloudflare](https://dash.cloudflare.com/sign-up) e inicia sesión en la terminal:
+   ```bash
+   npm --prefix backend exec wrangler login
+   ```
+2. Copia `.env.cloudflare.example` como `.env.cloudflare` y llena la dirección y la clave de tu Evolution, el nombre de la instancia y la contraseña del primer administrador (8 caracteres o más). Ese archivo no se sube a GitHub.
+3. Publica la app y sube las credenciales:
+   ```bash
+   npm --prefix backend run cf:deploy
+   ```
+   ```bash
+   npm --prefix backend run cf:secrets
+   ```
+   La primera vez Cloudflare pide elegir un subdominio `workers.dev`. Al final muestra la dirección de la app.
+4. Entra con el usuario y contraseña de `.env.cloudflare`, ve a **WhatsApp**, enlaza el teléfono con el QR y elige el grupo.
+
+Para cambiar algo después: `cf:deploy` publica el código nuevo y `cf:secrets` vuelve a subir las credenciales. `npm --prefix backend run cf:logs` muestra el registro en vivo y `npm --prefix backend run cf:dev` corre la versión de Cloudflare en tu computadora.
+
+Límites del plan gratuito que importan aquí: 100 000 peticiones al día, 100 000 filas escritas al día y 5 GB de datos. Un grupo con cientos de mensajes al día queda muy por debajo. La base vive en tu cuenta de Cloudflare: los datos de tu computadora no se copian solos.
+
 ## Instalación en un servidor
 
 `docker compose up -d --build` levanta la app, Evolution API, Postgres, Redis y Caddy (HTTPS en la red local). El paso a paso, los respaldos y el certificado para instalarla como app en el teléfono están más abajo, en el anexo ([Instalación en el servidor](#instalación-en-el-servidor-ubuntu)). El primer administrador se crea con:

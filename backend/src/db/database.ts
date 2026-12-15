@@ -1,7 +1,29 @@
-import { DatabaseSync, type StatementSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { MIGRATIONS } from "./migrations.ts";
+
+/** Lo mínimo que la app usa de una conexión SQLite: node:sqlite lo cumple tal cual. */
+export interface Statement {
+    all(...params: unknown[]): unknown[];
+    get(...params: unknown[]): unknown;
+    run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+}
+export interface RawDb {
+    exec(sql: string): void;
+    prepare(sql: string): Statement;
+    close?(): void;
+}
+
+/**
+ * Otro motor (Durable Object de Cloudflare): no deja abrir transacciones con
+ * BEGIN ni usar PRAGMA user_version, así que trae sus propias formas.
+ */
+export interface Engine {
+    raw: RawDb;
+    transaction<T>(fn: () => T): T;
+    getVersion(): number;
+    setVersion(version: number): void;
+}
 
 export type Param = string | number | bigint | boolean | null | undefined | Uint8Array;
 
@@ -16,15 +38,36 @@ const clean = (params: Param[]) =>
  * petición, y eso es lo que garantiza que el folio consecutivo no se repita.
  */
 export class Db {
-    readonly raw: DatabaseSync;
-    private statements = new Map<string, StatementSync>();
+    readonly raw: RawDb;
+    private statements = new Map<string, Statement>();
     private depth = 0;
+    private engine: Engine | null = null;
 
-    constructor(file: string) {
+    constructor(source: string | Engine, DatabaseSync?: new (file: string) => RawDb) {
+        if (typeof source !== "string") {
+            this.engine = source;
+            this.raw = source.raw;
+            this.migrateEngine(source);
+            return;
+        }
+        const file = source;
         if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
-        this.raw = new DatabaseSync(file);
+        this.raw = new DatabaseSync!(file);
         this.raw.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
         this.migrate(file);
+    }
+
+    /** Migraciones en el otro motor: cada paso en su transacción, con las llaves foráneas diferidas. */
+    private migrateEngine(engine: Engine) {
+        for (let v = engine.getVersion(); v < MIGRATIONS.length; v++) {
+            engine.transaction(() => {
+                engine.raw.exec("PRAGMA defer_foreign_keys = ON");
+                const step = MIGRATIONS[v]!;
+                if (typeof step === "string") engine.raw.exec(step);
+                else step(engine.raw);
+                engine.setVersion(v + 1);
+            });
+        }
     }
 
     /**
@@ -63,7 +106,7 @@ export class Db {
         }
     }
 
-    private prepare(sql: string): StatementSync {
+    private prepare(sql: string): Statement {
         let statement = this.statements.get(sql);
         if (!statement) {
             statement = this.raw.prepare(sql);
@@ -88,6 +131,14 @@ export class Db {
     /** Transacción. Anidada, se suma a la de afuera. */
     tx<T>(fn: () => T): T {
         if (this.depth > 0) return fn();
+        if (this.engine) {
+            this.depth++;
+            try {
+                return this.engine.transaction(fn);
+            } finally {
+                this.depth--;
+            }
+        }
         this.raw.exec("BEGIN IMMEDIATE");
         this.depth++;
         try {
@@ -104,14 +155,20 @@ export class Db {
 
     close() {
         this.statements.clear();
-        this.raw.close();
+        this.raw.close?.();
     }
 }
 
 /** Conexión de la aplicación. Los tests la reemplazan con una base en memoria. */
 export let db: Db;
 
-export function openDb(file: string): Db {
-    db = new Db(file);
+export function openDb(source: string | Engine): Db {
+    db = typeof source === "string" ? new Db(source, nodeSqlite()) : new Db(source);
     return db;
+}
+
+/** node:sqlite se carga sólo en Node: en Cloudflare no existe. */
+function nodeSqlite(): new (file: string) => RawDb {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
+    return DatabaseSync as unknown as new (file: string) => RawDb;
 }

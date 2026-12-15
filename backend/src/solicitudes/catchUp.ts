@@ -19,8 +19,33 @@ const MIN_GAP_MS = 5 * 60_000;
 /** Esperas antes de cada vuelta: a los 20 s, a los ~2 min y a los ~6 min de conectarse. */
 const PASSES_MS = config.demo ? [] : [20_000, 90_000, 240_000];
 
+/**
+ * En Cloudflare no hay un proceso que espere minutos con un temporizador: el
+ * Durable Object programa sus vueltas con alarmas y se registra aquí.
+ */
+let scheduler: ((reason: string) => void) | null = null;
+export function useCatchUpScheduler(fn: (reason: string) => void) {
+    scheduler = fn;
+}
+
+/** Una vuelta: trae lo que falte de cada grupo que se cuantifica. Devuelve cuántos mensajes llegaron por grupo. */
+export async function catchUpPass(): Promise<Map<string, number>> {
+    const chats = db.all<{ id: number; name: string }>("SELECT id, name FROM chats WHERE quantify = 1 AND jid IS NOT NULL");
+    const added = new Map<string, number>();
+    for (const chat of chats) {
+        const result = await importHistory(chat.id, 100, true);
+        if (result.added) emitToAll("solicitudes");
+        added.set(chat.name, result.added);
+    }
+    return added;
+}
+
 export function catchUpHistory(reason: string): Promise<void> {
     if (config.demo || !evolutionConfigured()) return Promise.resolve();
+    if (scheduler) {
+        scheduler(reason);
+        return Promise.resolve();
+    }
     if (!running && Date.now() - lastDone < MIN_GAP_MS) return Promise.resolve();
     // Si ya hay una en curso (arranque y reconexión al mismo tiempo), basta con esa.
     running ??= (async () => {
@@ -39,15 +64,10 @@ export function catchUpHistory(reason: string): Promise<void> {
             // Al reconectarse, WhatsApp entrega lo pendiente poco a poco y Evolution
             // tarda en guardarlo: una sola vuelta inmediata no encuentra nada.
             // Se revisa varias veces mientras termina de llegar.
-            const chats = db.all<{ id: number; name: string }>("SELECT id, name FROM chats WHERE quantify = 1 AND jid IS NOT NULL");
             const total = new Map<string, number>();
             for (const wait of PASSES_MS) {
                 await sleep(wait);
-                for (const chat of chats) {
-                    const result = await importHistory(chat.id);
-                    if (result.added) emitToAll("solicitudes");
-                    total.set(chat.name, (total.get(chat.name) ?? 0) + result.added);
-                }
+                for (const [name, added] of await catchUpPass()) total.set(name, (total.get(name) ?? 0) + added);
             }
             for (const [name, added] of total) console.log(`[historial] ${name}: ${added} mensajes pendientes traídos (${reason}).`);
             lastDone = Date.now();

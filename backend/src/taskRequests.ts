@@ -128,10 +128,8 @@ const REQUEST_SELECT = `
     JOIN users ru ON ru.id = q.requested_by JOIN users au ON au.id = t.assignee_id LEFT JOIN users xu ON xu.id = q.resolved_by`;
 
 const daysSince = (iso: string, today: string) => {
-    const [y, m, d] = today.split("-").map(Number);
-    const from = new Date(iso);
-    const start = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
-    return Math.max(0, Math.round((new Date(y!, m! - 1, d!).getTime() - start) / 86_400_000));
+    const start = Date.parse(localDate(new Date(iso)));
+    return Math.max(0, Math.round((Date.parse(today) - start) / 86_400_000));
 };
 
 /** Pausar es exactamente eso: al resolver, la fecha se recorre los días que estuvo detenida. */

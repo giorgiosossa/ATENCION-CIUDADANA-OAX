@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { RawDb } from "./db/database.ts";
 import { db } from "./db/database.ts";
 import { plain } from "./text.ts";
 import { nowIso } from "./time.ts";
@@ -64,7 +64,7 @@ export function guessSubjectNames(text: string): string[] {
     return [...names.values()];
 }
 
-type Runner = Pick<DatabaseSync, "prepare">;
+type Runner = Pick<RawDb, "prepare">;
 
 /** Busca o crea la persona; si se unió con otra, devuelve aquella. */
 function resolveSubject(raw: Runner, areaId: number, name: string): number {
@@ -101,7 +101,7 @@ export function linkSubjectsFromText(taskId: number, areaId: number, text: strin
     if (names.length) setTaskSubjects(taskId, areaId, names, raw);
 }
 
-export function backfillSubjects(raw: DatabaseSync) {
+export function backfillSubjects(raw: RawDb) {
     const rows = raw.prepare("SELECT id, area_id, subjects FROM tasks WHERE subjects != ''").all() as { id: number; area_id: number; subjects: string }[];
     for (const row of rows) linkSubjectsFromText(row.id, row.area_id, row.subjects, raw);
 }
