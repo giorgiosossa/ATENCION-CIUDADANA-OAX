@@ -8,6 +8,7 @@ import { UserContext } from "./hooks.ts";
 import { Account } from "./pages/Account.tsx";
 import { Login } from "./pages/Login.tsx";
 import { Solicitudes } from "./pages/Solicitudes.tsx";
+import { Usuarios } from "./pages/Usuarios.tsx";
 import { WhatsApp } from "./pages/WhatsApp.tsx";
 import { disablePush, pushState } from "./push.ts";
 import type { User } from "./types.ts";
@@ -66,6 +67,7 @@ export function App() {
                 <Route element={<Layout />}>
                     <Route path="/atencion" element={<Solicitudes />} />
                     {user.isSuperAdmin && <Route path="/whatsapp" element={<WhatsApp />} />}
+                    {user.isSuperAdmin && <Route path="/usuarios" element={<Usuarios />} />}
                     <Route path="/cuenta" element={<Account />} />
                     <Route path="*" element={<Navigate to="/atencion" replace />} />
                 </Route>

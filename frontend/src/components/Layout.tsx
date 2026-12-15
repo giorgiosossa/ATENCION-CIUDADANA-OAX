@@ -72,6 +72,7 @@ export function Layout() {
             <nav className="nav" aria-label="Secciones">
                 <NavLink to="/atencion" title="Tablero"><Icon name="indicadores" /><span>Tablero</span></NavLink>
                 {user.isSuperAdmin && <NavLink to="/whatsapp" title="WhatsApp"><Icon name="whatsapp" /><span>WhatsApp</span></NavLink>}
+                {user.isSuperAdmin && <NavLink to="/usuarios" title="Usuarios"><Icon name="usuarios" /><span>Usuarios</span></NavLink>}
                 <NavLink to="/cuenta" className="pie" title="Mi cuenta"><Icon name="cuenta" /><span>Mi cuenta</span></NavLink>
                 <NavLink to="/cuenta" className="solo-movil"><Icon name="cuenta" /><span>Cuenta</span></NavLink>
             </nav>

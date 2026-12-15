@@ -108,7 +108,7 @@ Pasos (desde la carpeta del proyecto):
    ```bash
    npm --prefix backend exec wrangler login
    ```
-2. Copia `.env.cloudflare.example` como `.env.cloudflare` y llena la dirección y la clave de tu Evolution, el nombre de la instancia y la contraseña del primer administrador (8 caracteres o más). Ese archivo no se sube a GitHub.
+2. Copia `.env.cloudflare.example` como `.env.cloudflare` y llena la dirección y la clave de tu Evolution, el nombre de la instancia y la contraseña del primer administrador (6 caracteres o más). Ese archivo no se sube a GitHub.
 3. Publica la app y sube las credenciales:
    ```bash
    npm --prefix backend run cf:deploy

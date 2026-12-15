@@ -27,8 +27,8 @@ for (const required of ["EVOLUTION_API_URL", "EVOLUTION_API_KEY", "ADMIN_PASSWOR
         process.exit(1);
     }
 }
-if (values.ADMIN_PASSWORD!.length < 8) {
-    console.error("ADMIN_PASSWORD debe tener al menos 8 caracteres.");
+if (values.ADMIN_PASSWORD!.length < 6) {
+    console.error("ADMIN_PASSWORD debe tener al menos 6 caracteres.");
     process.exit(1);
 }
 

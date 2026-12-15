@@ -78,8 +78,8 @@ function ensureAdmin(env: Env) {
     if (admins > 0) return;
     const username = env.ADMIN_USERNAME?.trim() || "admin";
     const password = env.ADMIN_PASSWORD ?? "";
-    if (password.length < 8) {
-        console.warn("⚠ No hay administrador: define el secreto ADMIN_PASSWORD (8 caracteres o más) y vuelve a desplegar.");
+    if (password.length < 6) {
+        console.warn("⚠ No hay administrador: define el secreto ADMIN_PASSWORD (6 caracteres o más) y vuelve a desplegar.");
         return;
     }
     db.tx(() => {

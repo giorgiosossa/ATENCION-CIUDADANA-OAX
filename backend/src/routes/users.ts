@@ -67,16 +67,19 @@ usersRouter.get("/", (_req, res) => {
 });
 
 usersRouter.post("/", (req, res) => {
-    const input = z.object({ ...fields, title: fields.title.default(""), isSuperAdmin: fields.isSuperAdmin.default(false) }).parse(req.body);
+    const input = z.object({ ...fields, title: fields.title.default(""), isSuperAdmin: fields.isSuperAdmin.default(false), areaIds: fields.areaIds.optional() }).parse(req.body);
+    // Atención ciudadana no usa áreas: sin elegirlas, el usuario entra a todas.
+    const areaIds = input.areaIds ?? db.all<{ id: number }>("SELECT id FROM areas WHERE active = 1").map((area) => area.id);
+    if (areaIds.length === 0) throw badRequest("No hay ningún área activa");
     if (usernameTaken(input.username)) throw new HttpError(409, "Ya existe alguien con ese usuario");
     if (input.isSuperAdmin && input.role !== "admin") throw badRequest("Sólo un administrador puede ser súper admin");
-    assertAreasExist(input.areaIds);
+    assertAreasExist(areaIds);
     const id = db.tx(() => {
         const created = db.run(
             "INSERT INTO users (name, username, password_hash, role, title, is_super_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
             input.name, input.username, hashPassword(input.password), input.role, input.title, input.isSuperAdmin, nowIso(),
         ).id;
-        setAreas(created, input.areaIds);
+        setAreas(created, areaIds);
         return created;
     });
     emitToAll("catalogs");
