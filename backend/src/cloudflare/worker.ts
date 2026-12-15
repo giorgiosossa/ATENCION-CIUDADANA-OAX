@@ -32,12 +32,24 @@ const ROUTINE_MS = 30 * 60_000;
 /** Después de reconectarse WhatsApp: a los 20 s, ~2 min y ~6 min. */
 const AFTER_CONNECT_MS = [20_000, 90_000, 240_000];
 
+/**
+ * El servidor de Express vive en el proceso, no en el objeto: Cloudflare puede
+ * volver a construir el Durable Object en el mismo proceso, y abrirlo dos veces
+ * en el mismo número fallaría con EADDRINUSE.
+ */
+let serverStarted = false;
+function ensureServer() {
+    if (serverStarted) return;
+    createServer(createApp()).listen(PORT);
+    serverStarted = true;
+}
+
 export class App extends DurableObject<Env> {
     constructor(ctx: DurableObjectState, env: Env) {
         super(ctx, env);
         openDb(durableEngine(ctx.storage));
         ensureAdmin(env);
-        createServer(createApp()).listen(PORT);
+        ensureServer();
         useCatchUpScheduler((reason) => void this.scheduleCatchUp(reason));
         ctx.blockConcurrencyWhile(async () => {
             if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 60_000);
