@@ -58,15 +58,16 @@ export function refreshSolicitud(messageId: number): RefreshResult {
     }
     db.run(
         `INSERT INTO solicitudes (message_id, chat_id, sent_at, sender_name, atencion, semaforo, nombre, nombre_key, cargo, cargo_key,
-                                  municipio, municipio_key, telefonos, telefono_texto, tema, tema_key, entregado_por, estatus, respuesta, faltantes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  municipio, municipio_key, telefonos, telefono_texto, tema, tema_key, entregado_por, estatus, respuesta, faltantes, estatus_texto)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (message_id) DO UPDATE SET
             chat_id = excluded.chat_id, sent_at = excluded.sent_at, sender_name = excluded.sender_name, atencion = excluded.atencion,
             semaforo = excluded.semaforo, nombre = excluded.nombre, nombre_key = excluded.nombre_key, cargo = excluded.cargo,
             cargo_key = excluded.cargo_key, municipio = excluded.municipio, municipio_key = excluded.municipio_key,
             telefonos = excluded.telefonos, telefono_texto = excluded.telefono_texto, tema = excluded.tema, tema_key = excluded.tema_key,
-            entregado_por = excluded.entregado_por, estatus = excluded.estatus, respuesta = excluded.respuesta, faltantes = excluded.faltantes
-         WHERE solicitudes.chat_id IS NOT excluded.chat_id OR solicitudes.sent_at IS NOT excluded.sent_at OR solicitudes.sender_name IS NOT excluded.sender_name OR solicitudes.atencion IS NOT excluded.atencion OR solicitudes.semaforo IS NOT excluded.semaforo OR solicitudes.nombre IS NOT excluded.nombre OR solicitudes.nombre_key IS NOT excluded.nombre_key OR solicitudes.cargo IS NOT excluded.cargo OR solicitudes.cargo_key IS NOT excluded.cargo_key OR solicitudes.municipio IS NOT excluded.municipio OR solicitudes.municipio_key IS NOT excluded.municipio_key OR solicitudes.telefonos IS NOT excluded.telefonos OR solicitudes.telefono_texto IS NOT excluded.telefono_texto OR solicitudes.tema IS NOT excluded.tema OR solicitudes.tema_key IS NOT excluded.tema_key OR solicitudes.entregado_por IS NOT excluded.entregado_por OR solicitudes.estatus IS NOT excluded.estatus OR solicitudes.respuesta IS NOT excluded.respuesta OR solicitudes.faltantes IS NOT excluded.faltantes`,
+            entregado_por = excluded.entregado_por, estatus = excluded.estatus, respuesta = excluded.respuesta, faltantes = excluded.faltantes,
+            estatus_texto = excluded.estatus_texto
+         WHERE solicitudes.estatus_texto IS NOT excluded.estatus_texto OR solicitudes.chat_id IS NOT excluded.chat_id OR solicitudes.sent_at IS NOT excluded.sent_at OR solicitudes.sender_name IS NOT excluded.sender_name OR solicitudes.atencion IS NOT excluded.atencion OR solicitudes.semaforo IS NOT excluded.semaforo OR solicitudes.nombre IS NOT excluded.nombre OR solicitudes.nombre_key IS NOT excluded.nombre_key OR solicitudes.cargo IS NOT excluded.cargo OR solicitudes.cargo_key IS NOT excluded.cargo_key OR solicitudes.municipio IS NOT excluded.municipio OR solicitudes.municipio_key IS NOT excluded.municipio_key OR solicitudes.telefonos IS NOT excluded.telefonos OR solicitudes.telefono_texto IS NOT excluded.telefono_texto OR solicitudes.tema IS NOT excluded.tema OR solicitudes.tema_key IS NOT excluded.tema_key OR solicitudes.entregado_por IS NOT excluded.entregado_por OR solicitudes.estatus IS NOT excluded.estatus OR solicitudes.respuesta IS NOT excluded.respuesta OR solicitudes.faltantes IS NOT excluded.faltantes`,
         message.id,
         message.chat_id,
         message.sent_at,
@@ -87,6 +88,8 @@ export function refreshSolicitud(messageId: number): RefreshResult {
         parsed.estatus,
         parsed.respuesta,
         (estricta ? missingFields(parsed) : faltantesAnterior(parsed)).join(","),
+        // El lector anterior no separa el texto del estatus.
+        "estatusTexto" in parsed ? (parsed.estatusTexto as string | null) : null,
     );
     return "registrada";
 }

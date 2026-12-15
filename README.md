@@ -45,22 +45,27 @@ Para que los mensajes entren en vivo, deben estar encendidos la computadora, Doc
 Desde el **15 de diciembre de 2026** (`SOLICITUDES_ESTRICTAS_DESDE`), un mensaje sólo cuenta si trae esta estructura:
 
 ```
-*Atención en puerta* 🚪
-Semáforo: 🟢 Normal
-Nombre: Lucía Ramírez Ortega
-Cargo: Ciudadana
-Municipio: Cuilapam de Guerrero
-Teléfono: 951 555 0101
-Tema: Solicita información de un programa social
-Estatus: Nueva solicitud
-Notas (opcional): Se le dio el número de la dependencia
+*Atención Telefónica* ☎️
+Semáforo: normal 🟢
+
+• Nombre: Lucía Ramírez Ortega
+• Teléfono: 951 555 0101
+• Cargo: Ciudadana
+• Municipio: Cuilapam de Guerrero
+• Tema: Solicita información de un programa social
+
+*Se le dio el número de la dependencia y queda en espera de su llamada*
+
+Notas (opcional): Volver a llamar el lunes
 ```
 
-- El primer renglón es el tipo de atención: "Atención en puerta", "Atención en teléfono", "Atención en gira"… (también vale "Atención en: puerta"). No puede ir vacío.
-- Semáforo, Nombre, Cargo, Municipio, Teléfono, Tema y Estatus tienen que venir **todos, con su etiqueta**, en cualquier orden. Si falta una, o se usa otra ("Contacto" en vez de "Teléfono", el estatus sin "Estatus:"), el mensaje no cuenta.
+- El primer renglón es el tipo de atención: "Atención en puerta", "Atención Telefónica", "Atención en gira"… (también vale "Atención en: puerta"). No puede ir vacío.
+- Semáforo, Nombre, Cargo, Municipio, Teléfono y Tema tienen que venir **todos, con su etiqueta**, en cualquier orden. Si falta uno, o se usa otra etiqueta ("Contacto" en vez de "Teléfono"), el mensaje no cuenta.
+- **El estatus va sin etiqueta**: es el párrafo, después de una línea vacía, que explica qué pasa con el tema en ese momento. También vale un renglón que empiece con "Nueva solicitud" o "Seguimiento", o con "Estatus:". Se guarda completo (se ve en el detalle y en el Excel, columna "Detalle del estatus") y se clasifica para el tablero: Nueva solicitud, Seguimiento, Atendida u Otro. Si no viene, la solicitud cuenta como incompleta.
 - Un dato puede ir vacío ("Cargo:" sin nada): la solicitud cuenta y aparece como incompleta, con "(no se registró)".
-- **Notas** es opcional y puede ocupar varios renglones.
+- **Notas** es opcional, con su etiqueta, y puede ocupar varios renglones.
 - Se perdonan la forma: negritas, viñetas, emojis, acentos, mayúsculas y varios datos en un mismo renglón.
+- Las respuestas que citan una solicitud siguen siendo actualizaciones de ella.
 
 Los mensajes **anteriores a esa fecha** se siguen contando con las reglas de antes (`backend/src/solicitudes/anterior.ts`, congelado), para conservar el historial: encabezado "Atención en …" con algo debajo, o el tipo de atención con etiqueta y dos datos más, u otro encabezado con Nombre, Municipio y Tema.
 

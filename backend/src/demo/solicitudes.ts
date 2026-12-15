@@ -129,9 +129,10 @@ function generated(count: number, rand: () => number): { message: SampleMessage;
             `*Municipio:* ${value(person.municipio, 0.94)}`,
             `*Teléfono:* ${value(person.telefono, 0.93)}`,
             `*Tema:* ${seguimiento ? `Da seguimiento a su solicitud: ${pick(TEMAS).toLowerCase()}` : pick(TEMAS)}`,
-            `*Estatus:* ${value(seguimiento ? "Seguimiento" : "Nueva solicitud", 0.85)}`,
         ];
-        if (rand() < 0.6) lines.push(`*Notas:* ${pick(RESPUESTAS)}`);
+        // El estatus: un párrafo sin etiqueta que dice qué pasa con el tema.
+        if (rand() < 0.85) lines.push("", `*${seguimiento ? "Seguimiento" : "Nueva solicitud"}${rand() < 0.6 ? `, ${pick(RESPUESTAS).toLowerCase()}` : ""}*`);
+        if (rand() < 0.3) lines.push("", `*Notas:* ${pick(RESPUESTAS)}`);
         out.push({ message: { sender: pick(CAPTURISTAS).name, text: lines.join("\n") }, daysAgo });
         // Entre las solicitudes también hay reportes de puerta y avisos.
         if (rand() < 0.45) out.push({ message: pick(OTHER_SAMPLES), daysAgo });

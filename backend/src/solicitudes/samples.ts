@@ -21,8 +21,8 @@ export const ESTRUCTURA_SAMPLES: SampleMessage[] = [
 *Municipio:* Santa Cruz Xoxocotlán
 *Teléfono:* 9515550141
 *Tema:* Solicita información del programa de becas
-*Estatus:* Nueva solicitud
-*Notas:* Se le dio el teléfono de la Secretaría de Bienestar.`,
+
+*Nueva solicitud, se le dio el teléfono de la Secretaría de Bienestar*`,
     },
     {
         sender: "Capturista Luis",
@@ -33,7 +33,8 @@ export const ESTRUCTURA_SAMPLES: SampleMessage[] = [
 *Municipio:* San Juan Prueba
 *Teléfono:* 9515550142
 *Tema:* Se quedó sin agua la comunidad desde hace una semana
-*Estatus:* Nueva solicitud`,
+
+*Se reportó a la Comisión Estatal del Agua; queda en espera de la pipa*`,
     },
     {
         sender: "Capturista Sara",
@@ -44,8 +45,10 @@ export const ESTRUCTURA_SAMPLES: SampleMessage[] = [
 *Municipio:* Villa de Ejemplo
 *Teléfono:*
 *Tema:* Piden mobiliario para la escuela primaria
-*Estatus:* Seguimiento
-*Notas (opcional):* Se turnó a la Secretaría de Educación.`,
+
+*Seguimiento: se turnó a la Secretaría de Educación*
+
+*Notas (opcional):* Volverán con el oficio sellado.`,
     },
 ];
 

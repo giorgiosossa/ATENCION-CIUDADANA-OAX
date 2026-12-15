@@ -478,4 +478,7 @@ export const MIGRATIONS: (string | ((raw: RawDb) => void))[] = [
     CREATE INDEX group_messages_quoted ON group_messages(quoted_wa_id);
     CREATE INDEX group_messages_update ON group_messages(update_of);
     `,
+    // 9. El estatus se escribe como texto libre ("Se canalizó a SEDAPAO, en espera…"):
+    //    `estatus` guarda su clasificación y `estatus_texto` lo que escribieron.
+    `ALTER TABLE solicitudes ADD COLUMN estatus_texto TEXT;`,
 ];

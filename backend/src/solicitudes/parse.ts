@@ -4,14 +4,14 @@ import { plain, readable } from "../text.ts";
  * Lee una solicitud de atención ciudadana del grupo. Sólo cuenta si trae esta
  * estructura (los datos con etiqueta pueden ir en cualquier orden):
  *
- *   Atención en puerta 🚪      (o "Atención en: puerta")
+ *   Atención en puerta 🚪      (o "Atención Telefónica ☎️", "Atención en: puerta")
  *   Semáforo:
  *   Nombre:
  *   Cargo:
  *   Municipio:
  *   Teléfono:
  *   Tema:
- *   Estatus:
+ *   Qué pasa con el tema ahora   (el estatus, normalmente sin etiqueta)
  *   Notas (opcional):
  *
  * Se perdonan la forma: negritas o cursivas de WhatsApp, viñetas, emojis,
@@ -19,6 +19,12 @@ import { plain, readable } from "../text.ts";
  * perdonan las etiquetas: falta una, o se escribe otra ("Contacto" en lugar de
  * "Teléfono"), y el mensaje no cuenta. Un dato puede venir vacío: la solicitud
  * cuenta y aparece como incompleta. El tipo de atención no puede ir vacío.
+ *
+ * El estatus es el texto sin etiqueta que explica qué pasa con el tema: lo que
+ * va después de una línea vacía, o un renglón que empieza con "Nueva solicitud"
+ * o "Seguimiento" (aunque vaya pegado). También vale con "Estatus:". De ese
+ * texto sale la clasificación para el tablero: Nueva solicitud, Seguimiento,
+ * Atendida u Otro.
  *
  * Los mensajes de antes de que se exigiera esta estructura se leen con el
  * lector anterior (anterior.ts), para no perder el historial.
@@ -38,6 +44,8 @@ export interface ParsedSolicitud {
     tema: string | null;
     entregadoPor: string | null;
     estatus: string | null;
+    /** Lo que escribieron como estatus, completo. */
+    estatusTexto: string | null;
     respuesta: string | null;
 }
 
@@ -59,7 +67,19 @@ const LABELS: [string, Field][] = [
 ];
 
 /** Las que tienen que venir todas para que el mensaje cuente. */
-const REQUIRED: Field[] = ["atencion", "semaforo", "nombre", "cargo", "municipio", "telefono", "tema", "estatus"];
+const REQUIRED: Field[] = ["atencion", "semaforo", "nombre", "cargo", "municipio", "telefono", "tema"];
+
+/** "Nueva solicitud…", "Seguimiento…": un renglón así es el estatus aunque vaya pegado a otro dato. */
+const STATUS_START = /^(nueva solicitud|nuevo|nueva|seguimiento|en seguimiento|da seguimiento|atendid[oa]|concluid[oa]|resuelt[oa])\b/;
+
+/** La clasificación del estatus para contar en el tablero. */
+export function classifyEstatus(text: string): string {
+    const key = plain(text);
+    if (/^(nueva solicitud|nuevo|nueva)\b/.test(key) || /\bnueva solicitud\b/.test(key)) return "Nueva solicitud";
+    if (/seguimiento/.test(key)) return "Seguimiento";
+    if (/\b(atendid[oa]|concluid[oa]|resuelt[oa]|finalizad[oa])\b/.test(key)) return "Atendida";
+    return "Otro";
+}
 
 /** Viñetas, negritas de WhatsApp (*texto*), cursivas (_texto_) y espacios raros. */
 function cleanLine(line: string): string {
@@ -116,14 +136,6 @@ export function normalizeSemaforo(raw: string): string | null {
     return text ? capital(text.toLowerCase()) : null;
 }
 
-export function normalizeEstatus(raw: string): string {
-    const key = plain(raw);
-    if (/seguim/.test(key)) return "Seguimiento";
-    if (/nuev/.test(key)) return "Nueva solicitud";
-    if (/atendid|conclu|resuelt/.test(key)) return "Atendida";
-    return capital(trimDecor(raw));
-}
-
 /** Teléfonos de 10 dígitos (sin el 52 del país) en el orden en que aparecen. */
 export function extractPhones(text: string): string[] {
     const found: string[] = [];
@@ -162,20 +174,39 @@ export function parseSolicitud(raw: string): ParsedSolicitud | null {
 
     const values = new Map<Field, string[]>();
     let current: Field | null = null;
+    let started = false;
+    // El estatus sin etiqueta: párrafos sueltos después de los datos.
+    const estatus: string[] = [];
     for (const line of lines) {
-        if (!line) continue;
-        // "Atención en puerta 🚪": el encabezado, sin dos puntos.
-        const header = /^atencion en\s+([^:：].*)$/.exec(plain(trimDecor(line)));
-        const label = labelOf(line) ?? (header ? { field: "atencion" as Field, value: trimDecor(line).replace(/^\S+\s+\S+\s+/, "") } : null);
+        if (!line) {
+            // Una línea vacía cierra el dato: lo que siga sin etiqueta es el estatus.
+            current = null;
+            continue;
+        }
+        // "Atención en puerta 🚪", "Atención Telefónica ☎️": el encabezado, sin dos puntos.
+        const header = !started && !/[:：]/.test(line) ? /^atenci[oó]n\s+(?:(?:en|por|v[ií]a|de)\s+)?(.+)$/i.exec(trimDecor(line)) : null;
+        const label = labelOf(line) ?? (header ? { field: "atencion" as Field, value: header[1]! } : null);
         if (label) {
             if (!values.has(label.field)) values.set(label.field, []);
             if (label.value) values.get(label.field)!.push(label.value);
             current = label.field;
+            started = true;
             continue;
         }
-        // Sin etiqueta: sigue el dato anterior (notas o un tema de varios renglones).
-        // Lo que viene antes de la primera etiqueta, como un título, no se toma.
-        if (current) values.get(current)!.push(line);
+        // Lo que viene antes del primer dato, como un título, no se toma.
+        if (!started) continue;
+        const startsStatus = STATUS_START.test(plain(trimDecor(line)));
+        // Pegado a un dato, lo continúa (un tema o unas notas de varios renglones).
+        if (current && current !== "estatus" && !(startsStatus && current !== "notas")) {
+            values.get(current)!.push(line);
+            continue;
+        }
+        if (current === "estatus") {
+            values.get("estatus")!.push(line);
+            continue;
+        }
+        estatus.push(line);
+        current = null;
     }
 
     if (REQUIRED.some((field) => !values.has(field))) return null;
@@ -188,7 +219,7 @@ export function parseSolicitud(raw: string): ParsedSolicitud | null {
 
     const telefono = get("telefono");
     const semaforo = get("semaforo");
-    const estatus = get("estatus");
+    const estatusTexto = [join(values.get("estatus") ?? []), join(estatus)].filter(Boolean).join(" ").replace(/[.\s]+$/, "") || null;
     const notas = (values.get("notas") ?? []).join("\n").trim();
     return {
         atencion: normalizeAtencion(atencionTexto),
@@ -200,7 +231,8 @@ export function parseSolicitud(raw: string): ParsedSolicitud | null {
         telefonoTexto: telefono,
         tema: get("tema"),
         entregadoPor: null,
-        estatus: estatus ? normalizeEstatus(estatus) : null,
+        estatus: estatusTexto ? classifyEstatus(estatusTexto) : null,
+        estatusTexto,
         // Las notas se guardan donde antes iba la respuesta.
         respuesta: notas || null,
     };

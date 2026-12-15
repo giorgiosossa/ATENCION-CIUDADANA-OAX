@@ -246,6 +246,7 @@ function Detail({ item }: { item: Solicitud }) {
         <div className="detalle-solicitud">
             <dl>
                 <dt>Tema</dt><dd>{show(item.tema)}</dd>
+                {item.estatusTexto && <><dt>Estatus</dt><dd style={{ whiteSpace: "pre-line" }}>{item.estatusTexto}</dd></>}
                 <dt>Cargo</dt><dd>{show(item.cargo)}</dd>
                 <dt>Teléfono</dt><dd>{item.telefonoTexto ?? <Missing />}</dd>
                 <dt>Notas</dt><dd style={{ whiteSpace: "pre-line" }}>{item.respuesta ?? <span className="suave">—</span>}</dd>

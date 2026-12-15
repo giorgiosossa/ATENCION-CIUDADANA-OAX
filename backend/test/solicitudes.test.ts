@@ -348,18 +348,47 @@ test("estructura estricta: cuenta sólo con todas las etiquetas", () => {
     assert.equal(parsed.respuesta, "Se canalizó a SEDAPAO.\nRegresa el lunes.", "las notas");
 
     assert.equal(parseEstricta(ESTRICTA.replace("*Atención en puerta* 🚪", "Atención en: Telefónica"))?.atencion, "Telefónica");
+    assert.equal(parseEstricta(ESTRICTA.replace("*Atención en puerta* 🚪", "*Atención Telefónica* ☎️"))?.atencion, "Telefónica", "el encabezado sin \"en\"");
     assert.ok(parseEstricta(ESTRICTA.split("\n*Notas")[0]!), "Notas es opcional");
     assert.ok(parseEstricta(ESTRICTA.replace("Teléfono", "Telefono")), "sin acento también");
     assert.equal(parseEstricta(ESTRICTA.replace("*Cargo:* Agente municipal", "Cargo:"))?.cargo, null, "un dato vacío cuenta, como incompleto");
     assert.ok(parseEstricta("Atención en: Telefónica Semáforo: Normal Nombre: Luis Prueba Cargo: Ciudadano Municipio: Tlacolula Teléfono: 9515550102 Tema: Pide información Estatus: Seguimiento"), "todo en un renglón");
 
     assert.equal(parseEstricta(ESTRICTA.replace("Teléfono", "Contacto")), null, "otra etiqueta no cuenta");
-    assert.equal(parseEstricta(ESTRICTA.replace("*Estatus:* Nueva solicitud", "Nueva solicitud")), null, "estatus sin etiqueta no cuenta");
+    assert.equal(parseEstricta(ESTRICTA.replace("*Estatus:* Nueva solicitud", "Nueva solicitud"))?.estatus, "Nueva solicitud", "el estatus va sin etiqueta");
+    assert.equal(parseEstricta(ESTRICTA.replace("*Estatus:* Nueva solicitud\n", ""))?.estatus, null, "sin estatus cuenta, como incompleta");
     assert.equal(parseEstricta(ESTRICTA.split("\n").slice(1).join("\n")), null, "sin el tipo de atención no cuenta");
     assert.equal(parseEstricta(ESTRICTA.replace("*Atención en puerta* 🚪", "Atención en:")), null, "el tipo de atención no puede ir vacío");
     assert.equal(parseEstricta("Atención en puerta principal, sin novedades"), null);
-    for (const sample of SOLICITUD_SAMPLES) assert.equal(parseEstricta(sample.text), null, `formato anterior no cuenta: ${sample.text.slice(0, 50)}`);
+    // Los del grupo que ya traen todas las etiquetas cuentan; los que no, no (p. ej. sin Semáforo o sin Cargo).
+    assert.ok(parseEstricta(SOLICITUD_SAMPLES[0]!.text), "el formato del grupo con todas las etiquetas cuenta");
+    for (const index of [1, 13, 16]) assert.equal(parseEstricta(SOLICITUD_SAMPLES[index]!.text), null, `le falta una etiqueta: ${index}`);
     for (const sample of ESTRUCTURA_SAMPLES) assert.ok(parseEstricta(sample.text), `debió reconocer: ${sample.text.slice(0, 50)}`);
+});
+
+test("estructura estricta: el estatus es el párrafo sin etiqueta que explica qué pasa", () => {
+    // Como lo escriben en el grupo: viñetas, línea vacía y el estatus en negritas al final.
+    const mensaje = `*Atención Telefónica* ☎️
+Semáforo: normal 🟢
+
+• Nombre: Felipe Ejemplo Ruiz
+• Teléfono: 9515550131
+• Cargo: Ciudadano
+• Municipio: San Pablo Prueba
+• Tema: Solicita comunicarse con el departamento de donativos
+respecto a un oficio que le enviaron
+
+*Se le informó a la institución y comentó que en un momento se comunican con el ciudadano*`;
+    const parsed = parseEstricta(mensaje);
+    assert.ok(parsed);
+    assert.equal(parsed.atencion, "Telefónica");
+    assert.equal(parsed.tema, "Solicita comunicarse con el departamento de donativos respecto a un oficio que le enviaron");
+    assert.equal(parsed.estatusTexto, "Se le informó a la institución y comentó que en un momento se comunican con el ciudadano");
+    assert.equal(parsed.estatus, "Otro");
+    assert.equal(parseEstricta(mensaje.replace("*Se le informó", "*Seguimiento: se le informó"))?.estatus, "Seguimiento");
+    // Pegado al tema, sólo si empieza como estatus.
+    assert.equal(parseEstricta(mensaje.replace("\n\n*Se le informó", "\nNueva solicitud, se le informó"))?.estatus, "Nueva solicitud");
+    assert.equal(parseEstricta(`${mensaje}\n\nNotas: Volver a llamar el lunes`)?.respuesta, "Volver a llamar el lunes");
 });
 
 test("el historial conserva sus reglas; desde la fecha de corte sólo cuenta la estructura", async () => {
@@ -367,7 +396,8 @@ test("el historial conserva sus reglas; desde la fecha de corte sólo cuenta la 
     config.solicitudesEstrictasDesde = "2026-06-01";
     try {
         const before = (await call("GET", "/solicitudes/stats")).body.totals.solicitudes;
-        const anterior = SOLICITUD_SAMPLES[0]!.text;
+        // Cuenta con las reglas anteriores, pero le falta una etiqueta de la estructura.
+        const anterior = SOLICITUD_SAMPLES[16]!.text;
         await send(GROUP, anterior, new Date("2026-05-20T17:00:00Z"), "CORTE-ANTES");
         await send(GROUP, anterior, new Date("2026-06-02T17:00:00Z"), "CORTE-DESPUES-VIEJO");
         await send(GROUP, ESTRICTA, new Date("2026-06-03T17:00:00Z"), "CORTE-DESPUES-NUEVO");

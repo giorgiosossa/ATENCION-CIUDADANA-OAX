@@ -33,6 +33,8 @@ export interface SolicitudRow {
     tema: string | null;
     entregadoPor: string | null;
     estatus: string | null;
+    /** El estatus como lo escribieron; en el historial anterior no existe. */
+    estatusTexto: string | null;
     respuesta: string | null;
     faltantes: string[];
     text: string;
@@ -125,6 +127,7 @@ interface DbRow {
     tema: string | null;
     entregado_por: string | null;
     estatus: string | null;
+    estatus_texto: string | null;
     respuesta: string | null;
     faltantes: string;
     text: string;
@@ -150,7 +153,7 @@ function loadRows(chatId: number | undefined, from: string | undefined, to: stri
     }
     const rows = db.all<DbRow>(
         `SELECT s.id, s.message_id, s.chat_id, c.name AS chat_name, s.sent_at, s.sender_name, s.atencion, s.semaforo, s.nombre, s.cargo, s.municipio,
-                s.municipio_key, s.telefonos, s.telefono_texto, s.tema, s.entregado_por, s.estatus, s.respuesta, s.faltantes, m.text
+                s.municipio_key, s.telefonos, s.telefono_texto, s.tema, s.entregado_por, s.estatus, s.estatus_texto, s.respuesta, s.faltantes, m.text
          FROM solicitudes s JOIN chats c ON c.id = s.chat_id JOIN group_messages m ON m.id = s.message_id
          WHERE ${where.join(" AND ")} ORDER BY s.sent_at DESC`,
         ...params,
@@ -181,6 +184,7 @@ function loadRows(chatId: number | undefined, from: string | undefined, to: stri
             tema: row.tema,
             entregadoPor: row.entregado_por,
             estatus: row.estatus,
+            estatusTexto: row.estatus_texto,
             respuesta: row.respuesta,
             faltantes: row.faltantes.split(",").filter(Boolean),
             text: row.text,
@@ -214,7 +218,7 @@ export function applyFilters(rows: SolicitudRow[], filters: Filters): SolicitudR
             matches(row.entregadoPor, filters.entregado, keyOf) &&
             (filters.capturista === undefined || row.senderName === filters.capturista) &&
             (!filters.incompletas || row.faltantes.length > 0) &&
-            (!q || [row.tema, row.nombre, row.municipio, row.cargo, row.respuesta, row.entregadoPor, ...row.actualizaciones.map((update) => update.text)].some((field) => field && plain(field).includes(q))),
+            (!q || [row.tema, row.nombre, row.municipio, row.cargo, row.respuesta, row.estatusTexto, row.entregadoPor, ...row.actualizaciones.map((update) => update.text)].some((field) => field && plain(field).includes(q))),
     );
 }
 

@@ -362,6 +362,8 @@ export interface Solicitud {
     tema: string | null;
     entregadoPor: string | null;
     estatus: string | null;
+    /** El estatus como lo escribieron (sólo en mensajes con la estructura nueva). */
+    estatusTexto: string | null;
     respuesta: string | null;
     faltantes: string[];
     text: string;
