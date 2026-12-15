@@ -11,13 +11,18 @@ import { after, test } from "node:test";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "bitacora-sol-"));
 process.env.EVOLUTION_API_URL = "";
+// Las pruebas de abajo son del historial (reglas anteriores); las de la estructura estricta mueven la fecha.
+process.env.SOLICITUDES_ESTRICTAS_DESDE = "2100-01-01";
 
 const { createApp } = await import("../src/app.ts");
 const { openDb } = await import("../src/db/database.ts");
 const { hashPassword } = await import("../src/auth.ts");
 const { handleEvolutionEvent } = await import("../src/routes/whatsapp.ts");
-const { parseSolicitud, extractPhones } = await import("../src/solicitudes/parse.ts");
-const { SOLICITUD_SAMPLES, OTHER_SAMPLES } = await import("../src/solicitudes/samples.ts");
+// El lector anterior sigue leyendo el historial: sus pruebas se conservan tal cual.
+const { parseSolicitudAnterior: parseSolicitud } = await import("../src/solicitudes/anterior.ts");
+const { extractPhones, parseSolicitud: parseEstricta } = await import("../src/solicitudes/parse.ts");
+const { config } = await import("../src/config.ts");
+const { SOLICITUD_SAMPLES, OTHER_SAMPLES, ESTRUCTURA_SAMPLES } = await import("../src/solicitudes/samples.ts");
 const { cargoTipo, temaTipo } = await import("../src/solicitudes/stats.ts");
 const { nowIso } = await import("../src/time.ts");
 
@@ -313,4 +318,64 @@ test("otros encabezados cuentan si traen nombre, municipio y tema", () => {
 
     // Un mensaje que empieza con el estatus no pierde el estatus.
     assert.equal(parseSolicitud("*Nueva solicitud*\nAtención: en puerta\nNombre: Rosa Prueba\nTeléfono: 9510000025\nTema: Apoyo")?.estatus, "Nueva solicitud");
+});
+
+// ---------- Estructura estricta (desde SOLICITUDES_ESTRICTAS_DESDE) ----------
+
+const ESTRICTA = `*Atención en puerta* 🚪
+*Semáforo:* Urgente 🔴
+*Nombre:* Ana Prueba López
+*Cargo:* Agente municipal
+*Municipio:* San Pedro Ejemplo
+*Teléfono:* 951 555 0101
+*Tema:* Solicita apoyo con láminas
+para su comunidad
+*Estatus:* Nueva solicitud
+*Notas (opcional):* Se canalizó a SEDAPAO.
+Regresa el lunes.`;
+
+test("estructura estricta: cuenta sólo con todas las etiquetas", () => {
+    const parsed = parseEstricta(ESTRICTA);
+    assert.ok(parsed);
+    assert.equal(parsed.atencion, "En puerta");
+    assert.equal(parsed.semaforo, "Urgente");
+    assert.equal(parsed.nombre, "Ana Prueba López");
+    assert.equal(parsed.cargo, "Agente municipal");
+    assert.equal(parsed.municipio, "San Pedro Ejemplo");
+    assert.deepEqual(parsed.telefonos, ["9515550101"]);
+    assert.equal(parsed.tema, "Solicita apoyo con láminas para su comunidad");
+    assert.equal(parsed.estatus, "Nueva solicitud");
+    assert.equal(parsed.respuesta, "Se canalizó a SEDAPAO.\nRegresa el lunes.", "las notas");
+
+    assert.equal(parseEstricta(ESTRICTA.replace("*Atención en puerta* 🚪", "Atención en: Telefónica"))?.atencion, "Telefónica");
+    assert.ok(parseEstricta(ESTRICTA.split("\n*Notas")[0]!), "Notas es opcional");
+    assert.ok(parseEstricta(ESTRICTA.replace("Teléfono", "Telefono")), "sin acento también");
+    assert.equal(parseEstricta(ESTRICTA.replace("*Cargo:* Agente municipal", "Cargo:"))?.cargo, null, "un dato vacío cuenta, como incompleto");
+    assert.ok(parseEstricta("Atención en: Telefónica Semáforo: Normal Nombre: Luis Prueba Cargo: Ciudadano Municipio: Tlacolula Teléfono: 9515550102 Tema: Pide información Estatus: Seguimiento"), "todo en un renglón");
+
+    assert.equal(parseEstricta(ESTRICTA.replace("Teléfono", "Contacto")), null, "otra etiqueta no cuenta");
+    assert.equal(parseEstricta(ESTRICTA.replace("*Estatus:* Nueva solicitud", "Nueva solicitud")), null, "estatus sin etiqueta no cuenta");
+    assert.equal(parseEstricta(ESTRICTA.split("\n").slice(1).join("\n")), null, "sin el tipo de atención no cuenta");
+    assert.equal(parseEstricta(ESTRICTA.replace("*Atención en puerta* 🚪", "Atención en:")), null, "el tipo de atención no puede ir vacío");
+    assert.equal(parseEstricta("Atención en puerta principal, sin novedades"), null);
+    for (const sample of SOLICITUD_SAMPLES) assert.equal(parseEstricta(sample.text), null, `formato anterior no cuenta: ${sample.text.slice(0, 50)}`);
+    for (const sample of ESTRUCTURA_SAMPLES) assert.ok(parseEstricta(sample.text), `debió reconocer: ${sample.text.slice(0, 50)}`);
+});
+
+test("el historial conserva sus reglas; desde la fecha de corte sólo cuenta la estructura", async () => {
+    const previous = config.solicitudesEstrictasDesde;
+    config.solicitudesEstrictasDesde = "2026-06-01";
+    try {
+        const before = (await call("GET", "/solicitudes/stats")).body.totals.solicitudes;
+        const anterior = SOLICITUD_SAMPLES[0]!.text;
+        await send(GROUP, anterior, new Date("2026-05-20T17:00:00Z"), "CORTE-ANTES");
+        await send(GROUP, anterior, new Date("2026-06-02T17:00:00Z"), "CORTE-DESPUES-VIEJO");
+        await send(GROUP, ESTRICTA, new Date("2026-06-03T17:00:00Z"), "CORTE-DESPUES-NUEVO");
+        assert.equal((await call("GET", "/solicitudes/stats")).body.totals.solicitudes, before + 2, "antes: reglas anteriores; después: sólo la estructura");
+        const nueva = (await call("GET", "/solicitudes?q=láminas")).body.items[0];
+        assert.equal(nueva.respuesta, "Se canalizó a SEDAPAO.\nRegresa el lunes.");
+        assert.deepEqual(nueva.faltantes, []);
+    } finally {
+        config.solicitudesEstrictasDesde = previous;
+    }
 });

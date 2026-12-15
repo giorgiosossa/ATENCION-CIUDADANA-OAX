@@ -28,6 +28,12 @@ export const config = {
     /** Fotos y videos dentro del webhook. Sólo los usa la bitácora de incidencias; en Cloudflare van apagados. */
     webhookMedia: env("WEBHOOK_MEDIA", "true") === "true",
     /**
+     * Desde este día (hora local) sólo cuentan las solicitudes con la estructura
+     * completa (solicitudes/parse.ts). Lo anterior se sigue leyendo con las reglas
+     * de antes (solicitudes/anterior.ts) para conservar el historial.
+     */
+    solicitudesEstrictasDesde: env("SOLICITUDES_ESTRICTAS_DESDE", "2026-12-15"),
+    /**
      * Modo demostración: WhatsApp se simula (no hace falta Evolution ni un
      * teléfono) y aparece un botón para "recibir" reportes de ejemplo.
      */

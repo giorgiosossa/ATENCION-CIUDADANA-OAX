@@ -42,33 +42,27 @@ Para que los mensajes entren en vivo, deben estar encendidos la computadora, Doc
 
 ## Qué cuenta como solicitud
 
-El lector (`backend/src/solicitudes/parse.ts`) reconoce la forma, no un formato exacto: acepta viñetas, negritas, emojis, "Contacto" por "Teléfono", "Entrega" por "Entregado por", varios datos en un mismo renglón, el estatus en una línea suelta ("Nueva solicitud") y la respuesta como último párrafo sin etiqueta.
-
-Un mensaje cuenta si:
-
-- **Empieza con "Atención en …"** ("Atención en puerta 🚪", "Atención telefónica ☎️", "Atención en gira"…) y trae algo debajo, aunque no use etiquetas; o
-- **Trae el tipo de atención con etiqueta** ("Atención: correo") y al menos dos datos con etiqueta; o
-- **Empieza con otro encabezado** ("Recepción en oficina", "Petición recibida por WhatsApp", "Recibido por correo"…) y trae **Nombre, Municipio y Tema** con etiqueta.
-
-No cuentan: los reportes de puerta ("Atención en puerta principal, sin novedades", "Reporte de puerta 🚪 todo tranquilo"), los mensajes que empiezan con "En puerta se encuentra…" y los que no tienen encabezado.
-
-Ejemplo de mensaje:
+Desde el **15 de diciembre de 2026** (`SOLICITUDES_ESTRICTAS_DESDE`), un mensaje sólo cuenta si trae esta estructura:
 
 ```
-*Atención Telefónica* ☎️
-Semáforo: normal 🟢
-
-• Nombre: Lucía Ramírez Ortega
-• Teléfono: 951 555 0101
-• Cargo: Ciudadana
-• Municipio: Cuilapam de Guerrero
-• Tema: Solicita información de un programa social
-
+*Atención en puerta* 🚪
+Semáforo: 🟢 Normal
+Nombre: Lucía Ramírez Ortega
+Cargo: Ciudadana
+Municipio: Cuilapam de Guerrero
+Teléfono: 951 555 0101
+Tema: Solicita información de un programa social
 Estatus: Nueva solicitud
-Atención: Se le dio el número de la dependencia
+Notas (opcional): Se le dio el número de la dependencia
 ```
 
-Datos obligatorios: atención, semáforo, nombre, cargo, municipio, teléfono, tema y estatus. Lo que no venga se muestra como "(no se registró)" y se puede filtrar.
+- El primer renglón es el tipo de atención: "Atención en puerta", "Atención en teléfono", "Atención en gira"… (también vale "Atención en: puerta"). No puede ir vacío.
+- Semáforo, Nombre, Cargo, Municipio, Teléfono, Tema y Estatus tienen que venir **todos, con su etiqueta**, en cualquier orden. Si falta una, o se usa otra ("Contacto" en vez de "Teléfono", el estatus sin "Estatus:"), el mensaje no cuenta.
+- Un dato puede ir vacío ("Cargo:" sin nada): la solicitud cuenta y aparece como incompleta, con "(no se registró)".
+- **Notas** es opcional y puede ocupar varios renglones.
+- Se perdonan la forma: negritas, viñetas, emojis, acentos, mayúsculas y varios datos en un mismo renglón.
+
+Los mensajes **anteriores a esa fecha** se siguen contando con las reglas de antes (`backend/src/solicitudes/anterior.ts`, congelado), para conservar el historial: encabezado "Atención en …" con algo debajo, o el tipo de atención con etiqueta y dos datos más, u otro encabezado con Nombre, Municipio y Tema.
 
 ## Actualizaciones de una solicitud
 
@@ -78,7 +72,7 @@ Si alguien **edita** su mensaje en WhatsApp, la solicitud se corrige; si deja de
 
 ## Tablero
 
-Filtros (periodo, búsqueda, atención, semáforo, estatus, tema, cargo, quién registró, teléfono), cifras (solicitudes, nuevas, seguimientos, urgentes, personas, municipios, con respuesta, datos incompletos), la tabla de solicitudes con su detalle, solicitudes por mes y desgloses por tipo de atención, semáforo, estatus, tema, municipio, cargo, día de la semana, quién registra, quién entrega y datos que faltan. Tocar un renglón de un desglose filtra todo; los filtros viven en la URL y lo filtrado se descarga en CSV para Excel.
+Filtros (periodo, búsqueda, atención, semáforo, estatus, tema, cargo, quién registró, teléfono), cifras (solicitudes, nuevas, seguimientos, urgentes, personas, municipios, con actualizaciones, datos incompletos), la tabla de solicitudes con su detalle, solicitudes por mes y desgloses por tipo de atención, semáforo, estatus, tema, municipio, cargo, día de la semana, quién registra y datos que faltan. Tocar un renglón de un desglose filtra todo; los filtros viven en la URL y lo filtrado se descarga en CSV para Excel.
 
 ## Demostración sin WhatsApp
 

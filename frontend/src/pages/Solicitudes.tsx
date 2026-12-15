@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
-    BadgeAlert, Building2, CalendarDays, ClipboardList, Download, FileWarning, MapPin, MessageCircle, RefreshCw, Search, Send, Settings2, Tag, TrafficCone, UserRound, X,
+    BadgeAlert, Building2, CalendarDays, ClipboardList, Download, FileWarning, MapPin, MessageCircle, RefreshCw, Search, Send, Settings2, Tag, TrafficCone, X,
     type LucideIcon,
 } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
@@ -246,10 +246,9 @@ function Detail({ item }: { item: Solicitud }) {
         <div className="detalle-solicitud">
             <dl>
                 <dt>Tema</dt><dd>{show(item.tema)}</dd>
-                <dt>Atención brindada</dt><dd>{item.respuesta ?? <span className="suave">Sin registrar</span>}</dd>
                 <dt>Cargo</dt><dd>{show(item.cargo)}</dd>
                 <dt>Teléfono</dt><dd>{item.telefonoTexto ?? <Missing />}</dd>
-                <dt>Entregado por</dt><dd>{item.entregadoPor ?? <span className="suave">—</span>}</dd>
+                <dt>Notas</dt><dd style={{ whiteSpace: "pre-line" }}>{item.respuesta ?? <span className="suave">—</span>}</dd>
                 <dt>Registró</dt><dd>{item.senderName || "—"} en {item.chatName}, {fmtDateTime(item.sentAt)}</dd>
                 {item.faltantes.length > 0 && <><dt>Faltó registrar</dt><dd className="texto-alerta">{item.faltantes.join(", ")}</dd></>}
             </dl>
@@ -465,7 +464,7 @@ export function Solicitudes() {
                 </div>
                 <div className="buscador">
                     <Search aria-hidden="true" />
-                    <input className="entrada" type="search" placeholder="Buscar en tema, nombre, municipio, cargo o respuesta" defaultValue={get("q")} key={get("q")}
+                    <input className="entrada" type="search" placeholder="Buscar en tema, nombre, municipio, cargo o notas" defaultValue={get("q")} key={get("q")}
                         onKeyDown={(event) => { if (event.key === "Enter") set({ q: event.currentTarget.value.trim() || null }); }}
                         onBlur={(event) => { if (event.currentTarget.value.trim() !== get("q")) set({ q: event.currentTarget.value.trim() || null }); }} aria-label="Buscar" />
                 </div>
@@ -504,7 +503,7 @@ export function Solicitudes() {
                     <Tile label="Urgentes" value={totals.urgentes} note={`${percent(totals.urgentes, totals.solicitudes)}% en semáforo rojo`} onClick={() => toggle("semaforo", "Urgente")} active={get("semaforo") === "Urgente"} />
                     <Tile label="Personas atendidas" value={totals.personas} note={`${plural(totals.recurrentes, "regresó", "regresaron")} más de una vez`} />
                     <Tile label="Municipios" value={totals.municipios} note="Con al menos una solicitud" />
-                    <Tile label="Con respuesta" value={`${percent(totals.conRespuesta, totals.solicitudes)}%`} note={`${totals.conRespuesta} dicen qué atención se brindó`} />
+                    <Tile label="Con actualizaciones" value={`${percent(totals.conActualizaciones, totals.solicitudes)}%`} note={`${totals.conActualizaciones} con respuestas en el grupo`} />
                     <Tile label="Datos incompletos" value={totals.incompletas} note="Les falta algún dato obligatorio" onClick={() => set({ incompletas: get("incompletas") ? null : "1" })} active={Boolean(get("incompletas"))} />
                 </div>
 
@@ -542,9 +541,6 @@ export function Solicitudes() {
                     </Card>
                     <Card icon={MessageCircle} title="Quién registra en el grupo">
                         <Bars rows={stats.byCapturista} onPick={(value) => toggle("capturista", value)} selected={get("capturista")} />
-                    </Card>
-                    <Card icon={UserRound} title="Entregado por" note="Porcentaje del total de solicitudes; sólo algunas dicen quién entregó.">
-                        <Bars base={totals.solicitudes} rows={stats.byEntregado} onPick={(value) => toggle("entregado", value)} selected={get("entregado")} empty="Ninguna dice quién entregó." />
                     </Card>
                     <Card icon={FileWarning} title="Datos que faltan" note="Porcentaje de solicitudes a las que les faltó cada dato obligatorio.">
                         <Bars rows={stats.byFaltante} empty="Todas las solicitudes vienen completas." limit={7} base={totals.solicitudes} />

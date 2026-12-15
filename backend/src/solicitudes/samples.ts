@@ -10,6 +10,45 @@ export interface SampleMessage {
     text: string;
 }
 
+/** Con la estructura que se exige desde SOLICITUDES_ESTRICTAS_DESDE. */
+export const ESTRUCTURA_SAMPLES: SampleMessage[] = [
+    {
+        sender: "Capturista Ana",
+        text: `*Atención en puerta* 🚪
+*Semáforo:* 🟢 Normal
+*Nombre:* Rosa Méndez Prueba
+*Cargo:* Ciudadana
+*Municipio:* Santa Cruz Xoxocotlán
+*Teléfono:* 9515550141
+*Tema:* Solicita información del programa de becas
+*Estatus:* Nueva solicitud
+*Notas:* Se le dio el teléfono de la Secretaría de Bienestar.`,
+    },
+    {
+        sender: "Capturista Luis",
+        text: `*Atención en teléfono* ☎️
+*Semáforo:* 🔴 Urgente
+*Nombre:* Mario Ejemplo Cruz
+*Cargo:* Agente municipal
+*Municipio:* San Juan Prueba
+*Teléfono:* 9515550142
+*Tema:* Se quedó sin agua la comunidad desde hace una semana
+*Estatus:* Nueva solicitud`,
+    },
+    {
+        sender: "Capturista Sara",
+        text: `*Atención en gira* 🚐
+*Semáforo:* 🟡 Media
+*Nombre:* Comité de Padres de Familia de Prueba
+*Cargo:* Presidenta del comité
+*Municipio:* Villa de Ejemplo
+*Teléfono:*
+*Tema:* Piden mobiliario para la escuela primaria
+*Estatus:* Seguimiento
+*Notas (opcional):* Se turnó a la Secretaría de Educación.`,
+    },
+];
+
 export const SOLICITUD_SAMPLES: SampleMessage[] = [
     {
         sender: "Capturista Ana",

@@ -1,6 +1,8 @@
 import { db } from "../db/database.ts";
 import { handleEvolutionEvent } from "../routes/whatsapp.ts";
-import { OTHER_SAMPLES, SOLICITUD_SAMPLES, type SampleMessage } from "../solicitudes/samples.ts";
+import { config } from "../config.ts";
+import { ESTRUCTURA_SAMPLES, OTHER_SAMPLES, SOLICITUD_SAMPLES, type SampleMessage } from "../solicitudes/samples.ts";
+import { localToIso } from "../time.ts";
 import { nowIso } from "../time.ts";
 
 /**
@@ -80,10 +82,10 @@ const RESPUESTAS = [
 
 const ATENCIONES: { header: string; weight: number }[] = [
     { header: "Atención en Puerta 🚪", weight: 5 },
-    { header: "Atención Telefónica ☎️", weight: 4 },
+    { header: "Atención en Teléfono ☎️", weight: 4 },
     { header: "Atención en Gira 🚐", weight: 1 },
     { header: "Atención en Evento 🎪", weight: 1 },
-    { header: "Atención por Correo 📧", weight: 1 },
+    { header: "Atención en Correo 📧", weight: 1 },
 ];
 
 interface Person {
@@ -117,21 +119,19 @@ function generated(count: number, rand: () => number): { message: SampleMessage;
         seen.set(person.telefono, repeats + 1);
         const seguimiento = repeats > 0 && rand() < 0.7;
         const urgent = rand() < 0.22;
-        const bullets = rand() < 0.45;
-        const b = bullets ? "• " : "";
+        // La estructura que se exige: todas las etiquetas; a veces un dato va vacío (incompleta).
+        const value = (text: string, chance: number) => (rand() < chance ? text : "");
         const lines = [
             `*${weighted()}*`,
-            ...(rand() < 0.9 ? [`Semáforo: ${urgent ? "🔴 Urgente" : "🟢 Normal"}`] : []),
-            "",
-            `${b}Nombre: ${person.nombre}`,
-            ...(rand() < 0.93 ? [`${b}Teléfono: ${person.telefono}`] : []),
-            ...(rand() < 0.95 ? [`${b}Cargo: ${person.cargo}`] : []),
-            ...(rand() < 0.94 ? [`${b}Municipio: ${person.municipio}`] : []),
-            `${b}Tema: ${seguimiento ? `Da seguimiento a su solicitud: ${pick(TEMAS).toLowerCase()}` : pick(TEMAS)}`,
+            `*Semáforo:* ${value(urgent ? "🔴 Urgente" : "🟢 Normal", 0.9)}`,
+            `*Nombre:* ${person.nombre}`,
+            `*Cargo:* ${value(person.cargo, 0.95)}`,
+            `*Municipio:* ${value(person.municipio, 0.94)}`,
+            `*Teléfono:* ${value(person.telefono, 0.93)}`,
+            `*Tema:* ${seguimiento ? `Da seguimiento a su solicitud: ${pick(TEMAS).toLowerCase()}` : pick(TEMAS)}`,
+            `*Estatus:* ${value(seguimiento ? "Seguimiento" : "Nueva solicitud", 0.85)}`,
         ];
-        if (rand() < 0.25) lines.push("", `Entrega: ${pick(["Héctor Salas Vidal NOTIFICADOR", "Irene Castañeda (9515550113)", "Oficialía de partes"])}`);
-        if (rand() < 0.82) lines.push("", `*${seguimiento ? "Seguimiento" : "Nueva solicitud"}*`);
-        if (rand() < 0.6) lines.push("", `*${pick(RESPUESTAS)}*`);
+        if (rand() < 0.6) lines.push(`*Notas:* ${pick(RESPUESTAS)}`);
         out.push({ message: { sender: pick(CAPTURISTAS).name, text: lines.join("\n") }, daysAgo });
         // Entre las solicitudes también hay reportes de puerta y avisos.
         if (rand() < 0.45) out.push({ message: pick(OTHER_SAMPLES), daysAgo });
@@ -170,9 +170,12 @@ export async function seedSolicitudes(): Promise<{ messages: number; solicitudes
     };
 
     const queue = generated(150, rand).map((item) => ({ message: item.message, at: at(item.daysAgo) }));
-    // Los de ejemplo, en los últimos cinco días y en su orden.
+    // Los de ejemplo con el formato anterior, en los cinco días antes de exigir la estructura.
     const real = [...SOLICITUD_SAMPLES, ...OTHER_SAMPLES];
-    real.forEach((message, index) => queue.push({ message, at: at(5 - Math.floor((index * 5) / real.length)) }));
+    const corte = Math.min(Date.parse(localToIso(config.solicitudesEstrictasDesde)), now);
+    real.forEach((message, index) => queue.push({ message, at: at((now - corte) / day + 5 - Math.floor((index * 5) / real.length)) }));
+    // Y los de la estructura nueva, en los últimos días.
+    ESTRUCTURA_SAMPLES.forEach((message, index) => queue.push({ message, at: at(index % 3) }));
     queue.sort((a, b) => a.at.getTime() - b.at.getTime());
 
     for (const item of queue) await sendDemoGroupMessage(item.message, item.at);
@@ -185,7 +188,7 @@ let live = 0;
 
 /** "Simular mensaje": alterna una solicitud de ejemplo con un mensaje que no lo es. */
 export async function simulateSolicitud(): Promise<{ registered: boolean; sender: string }> {
-    const pool = [SOLICITUD_SAMPLES[3]!, OTHER_SAMPLES[0]!, SOLICITUD_SAMPLES[8]!, SOLICITUD_SAMPLES[16]!, OTHER_SAMPLES[2]!, SOLICITUD_SAMPLES[0]!];
+    const pool = [ESTRUCTURA_SAMPLES[0]!, OTHER_SAMPLES[0]!, ESTRUCTURA_SAMPLES[1]!, ESTRUCTURA_SAMPLES[2]!, OTHER_SAMPLES[2]!, SOLICITUD_SAMPLES[0]!];
     const message = pool[live++ % pool.length]!;
     await sendDemoGroupMessage(message, new Date());
     const lastMessage = db.get<{ id: number }>("SELECT id FROM group_messages ORDER BY id DESC LIMIT 1");

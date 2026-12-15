@@ -63,7 +63,7 @@ solicitudesRouter.get("/export.csv", (req, res) => {
     const rows = listSolicitudes(readFilters(req));
     const NR = "(no se registró)";
     const cell = (value: string | null | undefined) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-    const header = ["Fecha", "Atención", "Semáforo", "Nombre", "Cargo", "Municipio", "Teléfono", "Tema", "Entregado por", "Estatus", "Atención brindada", "Actualizaciones", "Registró", "Grupo", "Tema (clasificación)"];
+    const header = ["Fecha", "Atención", "Semáforo", "Nombre", "Cargo", "Municipio", "Teléfono", "Tema", "Estatus", "Notas", "Actualizaciones", "Registró", "Grupo", "Tema (clasificación)"];
     const lines = rows.map((row) =>
         [
             new Date(row.sentAt).toLocaleString("es-MX", { timeZone: TIME_ZONE }),
@@ -72,9 +72,8 @@ solicitudesRouter.get("/export.csv", (req, res) => {
             row.nombre ?? NR,
             row.cargo ?? NR,
             row.municipio ?? NR,
-            row.telefonos.length ? row.telefonos.join(" / ") : NR,
+            row.telefonoTexto ?? NR,
             row.tema ?? NR,
-            row.entregadoPor ?? "",
             row.estatus ?? NR,
             row.respuesta ?? "",
             row.actualizaciones.map((update) => `${new Date(update.sentAt).toLocaleString("es-MX", { timeZone: TIME_ZONE })} (${update.senderName}): ${update.text}`).join("\n"),

@@ -1,8 +1,10 @@
 import { db } from "../db/database.ts";
 import { plain } from "../text.ts";
-import { nowIso } from "../time.ts";
 import { fetchGroupMessages } from "../whatsapp/evolution.ts";
 import { parseEvolutionEvent, type IncomingMessage } from "../whatsapp/parse.ts";
+import { config } from "../config.ts";
+import { localToIso, nowIso } from "../time.ts";
+import { faltantesAnterior, parseSolicitudAnterior } from "./anterior.ts";
 import { missingFields, parseSolicitud } from "./parse.ts";
 
 /**
@@ -47,7 +49,9 @@ export function refreshSolicitud(messageId: number): RefreshResult {
         db.run("DELETE FROM solicitudes WHERE message_id = ?", messageId);
         return "actualización";
     }
-    const parsed = parseSolicitud(message.text);
+    // Lo de antes de exigir la estructura se sigue contando con las reglas de entonces.
+    const estricta = message.sent_at >= localToIso(config.solicitudesEstrictasDesde);
+    const parsed = estricta ? parseSolicitud(message.text) : parseSolicitudAnterior(message.text);
     if (!parsed) {
         db.run("DELETE FROM solicitudes WHERE message_id = ?", messageId);
         return "sin estructura";
@@ -82,7 +86,7 @@ export function refreshSolicitud(messageId: number): RefreshResult {
         parsed.entregadoPor,
         parsed.estatus,
         parsed.respuesta,
-        missingFields(parsed).join(","),
+        (estricta ? missingFields(parsed) : faltantesAnterior(parsed)).join(","),
     );
     return "registrada";
 }

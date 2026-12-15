@@ -385,7 +385,7 @@ export interface SolicitudPerson {
 export interface SolicitudStats {
     totals: {
         solicitudes: number; nuevas: number; seguimientos: number; sinEstatus: number; urgentes: number; incompletas: number;
-        conRespuesta: number; personas: number; recurrentes: number; municipios: number; mensajes: number;
+        conActualizaciones: number; personas: number; recurrentes: number; municipios: number; mensajes: number;
     };
     byMonth: { month: string; total: number; nuevas: number; seguimientos: number; urgentes: number }[];
     byWeekday: SolicitudCount[];

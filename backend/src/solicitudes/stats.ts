@@ -360,7 +360,7 @@ export function solicitudStats(filters: Filters) {
             sinEstatus: rows.filter((row) => row.estatus === null).length,
             urgentes: rows.filter((row) => row.semaforo === "Urgente").length,
             incompletas: rows.filter((row) => row.faltantes.length > 0).length,
-            conRespuesta: rows.filter((row) => row.respuesta !== null).length,
+            conActualizaciones: rows.filter((row) => row.actualizaciones.length > 0).length,
             personas: persons.length,
             recurrentes: persons.filter((person) => person.total > 1).length,
             municipios: new Set(rows.map((row) => row.municipioKey).filter(Boolean)).size,
