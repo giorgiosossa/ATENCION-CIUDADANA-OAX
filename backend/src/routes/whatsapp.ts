@@ -11,7 +11,7 @@ import { emitToAdmins, emitToAll, emitToSuperAdmins } from "../sse.ts";
 import { plain } from "../text.ts";
 import { nowIso } from "../time.ts";
 import { idParam } from "./helpers.ts";
-import { connect, evolutionConfigured, fetchGroups, getState, logout } from "../whatsapp/evolution.ts";
+import { connect, deleteInstance, evolutionConfigured, fetchGroups, getState, logout } from "../whatsapp/evolution.ts";
 import { announceReport, applyEdit, ingestMessage } from "../whatsapp/ingest.ts";
 import { parseEvolutionEvent } from "../whatsapp/parse.ts";
 import { catchUpHistory } from "../solicitudes/catchUp.ts";
@@ -58,6 +58,40 @@ whatsappRouter.post("/logout", async (_req, res) => {
         throw evolutionFailure(error);
     }
 });
+
+/**
+ * Cambiar de teléfono: borra la sesión anterior en Evolution (y lo que Evolution
+ * guardó de ese teléfono) para que otro pueda vincularse. Con `borrarDatos`,
+ * también se borran de la app los grupos del teléfono anterior con sus mensajes
+ * y solicitudes; sin él, el historial se queda y los grupos dejan de recibir.
+ */
+whatsappRouter.post("/reset", async (req, res) => {
+    const { borrarDatos } = z.object({ borrarDatos: z.boolean().default(false) }).parse(req.body ?? {});
+    try {
+        await deleteInstance();
+    } catch (error) {
+        throw evolutionFailure(error);
+    }
+    const borrado = borrarDatos ? forgetGroups() : { grupos: 0, mensajes: 0, solicitudes: 0 };
+    emitToSuperAdmins("whatsapp", { state: "not_configured" });
+    emitToAll("catalogs");
+    emitToAll("solicitudes");
+    res.json({ ok: true, ...borrado });
+});
+
+/** Quita de la app los grupos de WhatsApp con sus mensajes y solicitudes. */
+export function forgetGroups(): { grupos: number; mensajes: number; solicitudes: number } {
+    return db.tx(() => {
+        const solicitudes = db.run("DELETE FROM solicitudes WHERE chat_id IN (SELECT id FROM chats WHERE jid IS NOT NULL)").changes;
+        db.run("UPDATE group_messages SET update_of = NULL WHERE update_of IS NOT NULL AND chat_id IN (SELECT id FROM chats WHERE jid IS NOT NULL)");
+        const mensajes = db.run("DELETE FROM group_messages WHERE chat_id IN (SELECT id FROM chats WHERE jid IS NOT NULL)").changes;
+        // Un grupo que la bitácora usa (incidencias o reportes) se queda sin enlace; los demás se borran.
+        const used = "EXISTS (SELECT 1 FROM incident_chats l WHERE l.chat_id = chats.id) OR EXISTS (SELECT 1 FROM reports r WHERE r.chat_id = chats.id)";
+        db.run(`UPDATE chats SET jid = NULL, monitored = 0, quantify = 0 WHERE jid IS NOT NULL AND (${used})`);
+        const grupos = db.run(`DELETE FROM chats WHERE jid IS NOT NULL AND NOT (${used})`).changes;
+        return { grupos, mensajes, solicitudes };
+    });
+}
 
 /** Compara sin "LavIns": el Excel dice "Condiciones defectuosas" y el grupo "Condiciones Defectuosas LavIns". */
 const chatKey = (name: string) => plain(name).replace(/\blavins\b|\blavanderia\b/g, "").replace(/[^a-z0-9ñ]+/g, " ").trim();

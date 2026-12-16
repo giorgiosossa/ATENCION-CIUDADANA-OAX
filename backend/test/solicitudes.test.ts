@@ -409,3 +409,17 @@ test("el historial conserva sus reglas; desde la fecha de corte sólo cuenta la 
         config.solicitudesEstrictasDesde = previous;
     }
 });
+
+// Al final: borra los grupos de todas las pruebas anteriores.
+test("cambiar de teléfono puede borrar los grupos anteriores con sus mensajes y solicitudes", async () => {
+    const { forgetGroups } = await import("../src/routes/whatsapp.ts");
+    const { db } = await import("../src/db/database.ts");
+    assert.ok((await call("GET", "/solicitudes/stats")).body.totals.solicitudes > 0);
+    const result = forgetGroups();
+    assert.ok(result.grupos > 0 && result.mensajes > 0 && result.solicitudes > 0);
+    assert.equal(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM chats WHERE jid IS NOT NULL")!.n, 0);
+    assert.equal(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM group_messages")!.n, 0);
+    assert.equal((await call("GET", "/solicitudes/stats")).body.totals.solicitudes, 0);
+    // Sin Evolution configurado, el botón avisa en lugar de fallar en silencio.
+    assert.equal((await call("POST", "/whatsapp/reset", { borrarDatos: true })).status, 502);
+});

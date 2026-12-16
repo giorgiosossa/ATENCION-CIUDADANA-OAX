@@ -21,12 +21,24 @@ export function WhatsApp() {
     const { data: status } = useQuery({ queryKey: ["whatsapp", "status"], queryFn: () => api.get<WhatsAppStatus>("/whatsapp/status"), refetchInterval: 20_000 });
     const [qr, setQr] = useState<string | null>(null);
     const [confirmLogout, setConfirmLogout] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
+    const [borrarDatos, setBorrarDatos] = useState(false);
 
     const connect = useAction(() => api.post<{ state: string; qr: string | null }>("/whatsapp/connect"), [["whatsapp"]], (result) => {
         setQr(result.qr);
         if (!result.qr) toast("El teléfono ya está vinculado");
     });
     const logout = useAction(() => api.post("/whatsapp/logout"), [["whatsapp"]], () => { setConfirmLogout(false); setQr(null); toast("Teléfono desvinculado"); });
+
+    const reset = useAction(
+        () => api.post<{ grupos: number; mensajes: number; solicitudes: number }>("/whatsapp/reset", { borrarDatos }),
+        [["whatsapp"], ["solicitudes"]],
+        (result) => {
+            setConfirmReset(false);
+            setQr(null);
+            toast(borrarDatos ? `Teléfono quitado. Se borraron ${result.solicitudes} solicitudes y ${result.mensajes} mensajes de ${result.grupos} grupos.` : "Teléfono quitado. Ya puedes vincular otro.");
+        },
+    );
 
     // Evolution renueva el QR cada tanto y avisa cuando el teléfono queda vinculado.
     useEffect(() => {
@@ -69,6 +81,7 @@ export function WhatsApp() {
                                 {status.state !== "open" && <button className="boton principal" type="button" disabled={connect.isPending} onClick={() => connect.mutate(undefined)}>{connect.isPending ? "Generando código…" : qr ? "Generar otro código" : "Vincular teléfono"}</button>}
                                 {status.state === "open" && <button className="boton" type="button" disabled={connect.isPending} onClick={() => connect.mutate(undefined)}>Revisar conexión</button>}
                                 {status.state !== "not_configured" && <button className="boton peligro" type="button" onClick={() => setConfirmLogout(true)}>Desvincular</button>}
+                                {status.state !== "not_configured" && <button className="boton peligro" type="button" onClick={() => { setBorrarDatos(false); setConfirmReset(true); }}>Cambiar de teléfono</button>}
                             </div>
                         </>
                     )}
@@ -84,6 +97,16 @@ export function WhatsApp() {
             {confirmLogout && (
                 <Confirm title="Desvincular el teléfono" action="Desvincular" danger busy={logout.isPending} onClose={() => setConfirmLogout(false)} onConfirm={() => logout.mutate(undefined)}>
                     <p>Se dejarán de registrar los mensajes del grupo hasta que vuelvas a escanear el código QR.</p>
+                </Confirm>
+            )}
+
+            {confirmReset && (
+                <Confirm title="Cambiar de teléfono" action={borrarDatos ? "Quitar y borrar" : "Quitar teléfono"} danger busy={reset.isPending} onClose={() => setConfirmReset(false)} onConfirm={() => reset.mutate(undefined)}>
+                    <p>Se quita el teléfono vinculado y se borra lo que el servidor de WhatsApp guardó de él (sus chats y mensajes), para que otra persona pueda vincular el suyo y traer sus grupos.</p>
+                    <label className="fila junta" style={{ alignItems: "flex-start", marginTop: "0.75rem" }}>
+                        <input type="checkbox" checked={borrarDatos} onChange={(event) => setBorrarDatos(event.target.checked)} />
+                        <span>Borrar también de la app los grupos del teléfono anterior, con sus mensajes y solicitudes. <strong>No se puede deshacer.</strong> Si no lo marcas, el historial se conserva.</span>
+                    </label>
                 </Confirm>
             )}
         </>

@@ -153,6 +153,21 @@ export async function logout(): Promise<void> {
     }
 }
 
+/**
+ * Borra la instancia en Evolution: la sesión del teléfono y todo lo que Evolution
+ * guardó de él (contactos, chats y su historial de mensajes). La siguiente
+ * vinculación crea una instancia nueva, limpia, para otro teléfono.
+ */
+export async function deleteInstance(): Promise<void> {
+    await logout();
+    try {
+        await request("DELETE", `/instance/delete/${instance()}`);
+    } catch (error) {
+        if (error instanceof EvolutionError && error.status === 404) return;
+        throw error;
+    }
+}
+
 export async function fetchGroups(): Promise<EvolutionGroup[]> {
     const data = await request<EvolutionGroup[]>("GET", `/group/fetchAllGroups/${instance()}?getParticipants=false`, undefined, 60_000);
     return Array.isArray(data) ? data.filter((group) => group?.id && group.id.endsWith("@g.us")) : [];
